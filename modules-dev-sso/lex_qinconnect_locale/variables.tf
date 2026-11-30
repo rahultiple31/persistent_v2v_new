@@ -13,7 +13,19 @@ variable "locale_id" {
   type        = string
 }
 
+variable "alias_id" {
+  description = "Existing Lex V2 alias to update to the published bot version."
+  type        = string
+  default     = null
+}
+
 variable "assistant_arn" {
   description = "Amazon Q in Connect assistant ARN for the locale's intent."
   type        = string
+}
+
+variable "delete_intents" {
+  description = "Names of obsolete intents to remove from the configured draft locale."
+  type        = set(string)
+  default     = []
 }

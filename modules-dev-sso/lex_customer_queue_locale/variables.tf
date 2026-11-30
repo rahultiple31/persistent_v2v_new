@@ -6,5 +6,6 @@ variable "configuration" {
     bot_id     = string
     bot_name   = string
     locale_id  = string
+    alias_id   = optional(string)
   })
 }

@@ -12,6 +12,7 @@ parameters:
       - lambda_internet_security_group
       - lambda_vpc_config
       - lex_customer_queue_locale
+      - lex_it_support_fr_ca_cleanup
       - lex_qinconnect_locale
       - lex_yes_no_locale
 
@@ -40,7 +41,7 @@ variables:
     terraformTarget: 'module.snow_lambda_vpc'
   ${{ if eq(parameters.targetModule, 'lex_customer_queue_locale') }}:
     terraformTarget: 'module.lex_it_support_queue_fr_ca'
-  ${{ if eq(parameters.targetModule, 'lex_qinconnect_locale') }}:
+  ${{ if or(eq(parameters.targetModule, 'lex_qinconnect_locale'), eq(parameters.targetModule, 'lex_it_support_fr_ca_cleanup')) }}:
     terraformTarget: 'module.lex_fr_ca'
   ${{ if eq(parameters.targetModule, 'lex_yes_no_locale') }}:
     terraformTarget: 'module.lex_yes_no_fr_ca'

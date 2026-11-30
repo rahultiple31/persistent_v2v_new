@@ -40,7 +40,10 @@ module "lex_fr_ca" {
   bot_id        = "RCKELE93XH"
   bot_name      = "btsgsd-IT-Support_Agent-dev"
   locale_id     = "fr_CA"
+  alias_id      = "W64U0WXHCF"
   assistant_arn = "arn:aws:wisdom:us-east-1:518902362956:assistant/bc274e3f-380d-45e7-968f-2d19f92acd74"
+
+  delete_intents = ["voicemail", "virtualQueue", "repeat"]
 }
 
 module "lex_it_support_queue_fr_ca" {
@@ -52,6 +55,7 @@ module "lex_it_support_queue_fr_ca" {
     bot_id     = "RD35A35EAU"
     bot_name   = "BTSGSD-SSO-US-customerQueueFlowBot"
     locale_id  = "fr_CA"
+    alias_id   = "HJAVDZTZBO"
   }
 }
 
@@ -64,6 +68,7 @@ module "lex_yes_no_fr_ca" {
     bot_id     = "QT2GQYM5TT"
     bot_name   = "BTSGSD-SSO-US-yesNo"
     locale_id  = "fr_CA"
+    alias_id   = "6NLNDQWUJ8"
 
     intent_hooks = {
       dialog_enabled     = true

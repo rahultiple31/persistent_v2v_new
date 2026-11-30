@@ -37,6 +37,7 @@ def main():
     bot_name = os.environ["LEX_BOT_NAME"]
     locale_id = os.environ["LEX_LOCALE_ID"]
     assistant_arn = os.environ["LEX_ASSISTANT_ARN"]
+    delete_intents = json.loads(os.environ.get("LEX_DELETE_INTENTS", "[]"))
     scope = {"botId": bot_id, "botVersion": "DRAFT", "localeId": locale_id}
 
     if aws("sts", "get-caller-identity")["Account"] != assistant_arn.split(":")[4]:
@@ -77,17 +78,15 @@ def main():
             "qInConnectAssistantConfiguration": {"assistantArn": assistant_arn}
         },
     }
-    existing = next(
-        (
-            item for item in list_items("list-intents", "intentSummaries", **scope)
-            if item["intentName"] == desired["intentName"]
-        ),
-        None,
-    )
+    existing_intents = {
+        item["intentName"]: item["intentId"]
+        for item in list_items("list-intents", "intentSummaries", **scope)
+    }
+    existing_id = existing_intents.get(desired["intentName"])
 
     intent = (
-        lex("describe-intent", **scope, intentId=existing["intentId"])
-        if existing is not None else {}
+        lex("describe-intent", **scope, intentId=existing_id)
+        if existing_id is not None else {}
     )
     fulfillment = {
         "enabled": False,
@@ -110,7 +109,7 @@ def main():
     }
 
     changed = any(intent.get(key) != value for key, value in desired.items())
-    if existing is None:
+    if existing_id is None:
         lex("create-intent", **scope, **desired)
     elif changed:
         # Preserve the existing intent's writable settings.
@@ -121,8 +120,13 @@ def main():
         }
         settings.update(scope)
         settings.update(desired)
-        settings["intentId"] = existing["intentId"]
+        settings["intentId"] = existing_id
         lex("update-intent", **settings)
+
+    for name in delete_intents:
+        if name in existing_intents:
+            lex("delete-intent", **scope, intentId=existing_intents[name])
+            changed = True
 
     if changed or lex("describe-bot-locale", **scope)["botLocaleStatus"] != "Built":
         lex("build-bot-locale", **scope)
