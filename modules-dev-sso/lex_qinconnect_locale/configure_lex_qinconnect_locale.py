@@ -85,23 +85,44 @@ def main():
         None,
     )
 
-    changed = existing is None
+    intent = (
+        lex("describe-intent", **scope, intentId=existing["intentId"])
+        if existing is not None else {}
+    )
+    fulfillment = {
+        "enabled": False,
+        **(intent.get("fulfillmentCodeHook") or {}),
+        "active": True,
+    }
+    post_fulfillment = dict(fulfillment.get("postFulfillmentStatusSpecification") or {})
+    post_fulfillment["successResponse"] = {
+        **(post_fulfillment.get("successResponse") or {}),
+        "messageGroups": [
+            {"message": {"plainTextMessage": {"value": "((x-amz-lex:q-in-connect-response))"}}},
+        ],
+    }
+    post_fulfillment.pop("failureResponse", None)
+    fulfillment["postFulfillmentStatusSpecification"] = post_fulfillment
+    desired["fulfillmentCodeHook"] = fulfillment
+    desired["intentClosingSetting"] = {
+        **(intent.get("intentClosingSetting") or {}),
+        "active": False,
+    }
+
+    changed = any(intent.get(key) != value for key, value in desired.items())
     if existing is None:
         lex("create-intent", **scope, **desired)
-    else:
-        intent = lex("describe-intent", **scope, intentId=existing["intentId"])
-        changed = any(intent.get(key) != value for key, value in desired.items())
-        if changed:
-            # Preserve the existing intent's writable settings.
-            writable = lex("update-intent", "--generate-cli-skeleton", "input")
-            settings = {
-                key: value for key, value in intent.items()
-                if key in writable and value is not None
-            }
-            settings.update(scope)
-            settings.update(desired)
-            settings["intentId"] = existing["intentId"]
-            lex("update-intent", **settings)
+    elif changed:
+        # Preserve the existing intent's writable settings.
+        writable = lex("update-intent", "--generate-cli-skeleton", "input")
+        settings = {
+            key: value for key, value in intent.items()
+            if key in writable and value is not None
+        }
+        settings.update(scope)
+        settings.update(desired)
+        settings["intentId"] = existing["intentId"]
+        lex("update-intent", **settings)
 
     if changed or lex("describe-bot-locale", **scope)["botLocaleStatus"] != "Built":
         lex("build-bot-locale", **scope)

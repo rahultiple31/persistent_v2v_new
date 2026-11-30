@@ -49,13 +49,10 @@ module "lex_it_support_queue_fr_ca" {
   configuration = {
     account_id = "518902362956"
     region     = "us-east-1"
-    bot_id     = "RCKELE93XH"
-    bot_name   = "btsgsd-IT-Support_Agent-dev"
+    bot_id     = "RD35A35EAU"
+    bot_name   = "BTSGSD-SSO-US-customerQueueFlowBot"
     locale_id  = "fr_CA"
   }
-
-  # Run after AmazonQinConnect configuration and its build for the same locale.
-  depends_on = [module.lex_fr_ca]
 }
 
 module "lex_yes_no_fr_ca" {
@@ -67,6 +64,11 @@ module "lex_yes_no_fr_ca" {
     bot_id     = "QT2GQYM5TT"
     bot_name   = "BTSGSD-SSO-US-yesNo"
     locale_id  = "fr_CA"
+
+    intent_hooks = {
+      dialog_enabled     = true
+      fulfillment_active = true
+    }
 
     intents = {
       repeat = [

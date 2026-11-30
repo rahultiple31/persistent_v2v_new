@@ -1,5 +1,5 @@
 variable "configuration" {
-  description = "Existing Lex V2 bot, locale, and sample utterances to configure."
+  description = "Existing Lex V2 bot, locale, sample utterances, and optional intent hooks to configure."
   type = object({
     account_id = string
     region     = string
@@ -7,5 +7,10 @@ variable "configuration" {
     bot_name   = string
     locale_id  = string
     intents    = map(set(string))
+
+    intent_hooks = optional(object({
+      dialog_enabled     = bool
+      fulfillment_active = bool
+    }))
   })
 }

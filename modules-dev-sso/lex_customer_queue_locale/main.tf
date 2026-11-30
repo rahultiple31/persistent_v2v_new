@@ -2,6 +2,11 @@ module "custom_intents" {
   source = "../lex_yes_no_locale"
 
   configuration = merge(var.configuration, {
+    intent_hooks = {
+      dialog_enabled     = true
+      fulfillment_active = true
+    }
+
     intents = {
       repeat = [
         "répète",

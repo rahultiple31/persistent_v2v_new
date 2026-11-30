@@ -40,6 +40,23 @@ def intent_ids(lex, scope):
         request["nextToken"] = page["nextToken"]
 
 
+def intent_hook_settings(configured, intent):
+    if configured is None:
+        return {}
+
+    return {
+        "dialogCodeHook": {
+            **(intent.get("dialogCodeHook") or {}),
+            "enabled": configured["dialog_enabled"],
+        },
+        "fulfillmentCodeHook": {
+            "enabled": False,
+            **(intent.get("fulfillmentCodeHook") or {}),
+            "active": configured["fulfillment_active"],
+        },
+    }
+
+
 def main():
     config = json.loads(os.environ["LEX_CONFIGURATION"])
     lex = partial(aws, config["region"], "lexv2-models")
@@ -68,20 +85,27 @@ def main():
         lex("wait", "bot-locale-built", **scope)
 
     existing = intent_ids(lex, scope)
+    hook_config = config.get("intent_hooks")
     writable = None
     changed = False
 
     for name, utterances in config["intents"].items():
         samples = [{"utterance": value} for value in utterances]
-        if name not in existing:
-            lex("create-intent", **scope, intentName=name, sampleUtterances=samples)
+        intent_id = existing.get(name)
+        intent = (
+            lex("describe-intent", **scope, intentId=intent_id)
+            if intent_id is not None else {}
+        )
+        hooks = intent_hook_settings(hook_config, intent)
+        if intent_id is None:
+            lex("create-intent", **scope, intentName=name, sampleUtterances=samples, **hooks)
         else:
-            intent = lex("describe-intent", **scope, intentId=existing[name])
             current = {item["utterance"] for item in intent.get("sampleUtterances", [])}
-            if current == set(utterances):
+            hooks_match = all(intent.get(key) == value for key, value in hooks.items())
+            if current == set(utterances) and hooks_match:
                 continue
 
-            # Carry forward writable intent settings before replacing the samples.
+            # Carry forward writable intent settings before applying changes.
             if writable is None:
                 writable = lex("update-intent", "--generate-cli-skeleton", "input")
             settings = {
@@ -90,7 +114,7 @@ def main():
             }
             settings.update(scope)
             settings.update(
-                intentId=existing[name], intentName=name, sampleUtterances=samples
+                intentId=intent_id, intentName=name, sampleUtterances=samples, **hooks
             )
             lex("update-intent", **settings)
         changed = True
