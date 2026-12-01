@@ -6,6 +6,7 @@ module "custom_intents" {
       dialog_enabled     = true
       fulfillment_active = true
     }
+    configure_fallback_intent = true
 
     intents = {
       repeat = [

@@ -52,7 +52,7 @@ module "application_signals" {
 
 # Deploy the core security group before planning these Lambda settings.
 data "aws_security_group" "lambda_core" {
-  name   = "BTSGSD-V2V-US-LAMBDA-core-sg"
+  name   = "BTSGSD-DEV-US-LAMBDA-core-sg"
   vpc_id = "vpc-0f2abb3d6596a0487"
 }
 
