@@ -89,20 +89,32 @@ def main():
     writable = None
     changed = False
 
-    for name, utterances in config["intents"].items():
-        samples = [{"utterance": value} for value in utterances]
+    intents = dict(config["intents"])
+    if config.get("configure_fallback_intent"):
+        if "FallbackIntent" not in existing:
+            raise RuntimeError("Lex did not return the built-in FallbackIntent.")
+        # Lex creates the fallback intent and forbids sample utterances on it.
+        intents["FallbackIntent"] = None
+
+    for name, utterances in intents.items():
         intent_id = existing.get(name)
         intent = (
             lex("describe-intent", **scope, intentId=intent_id)
             if intent_id is not None else {}
         )
         hooks = intent_hook_settings(hook_config, intent)
+        updates = {"intentName": name, **hooks}
+        if utterances is not None:
+            updates["sampleUtterances"] = [{"utterance": value} for value in utterances]
         if intent_id is None:
-            lex("create-intent", **scope, intentName=name, sampleUtterances=samples, **hooks)
+            lex("create-intent", **scope, **updates)
         else:
-            current = {item["utterance"] for item in intent.get("sampleUtterances", [])}
+            samples_match = utterances is None or (
+                {item["utterance"] for item in intent.get("sampleUtterances", [])}
+                == set(utterances)
+            )
             hooks_match = all(intent.get(key) == value for key, value in hooks.items())
-            if current == set(utterances) and hooks_match:
+            if samples_match and hooks_match:
                 continue
 
             # Carry forward writable intent settings before applying changes.
@@ -110,12 +122,10 @@ def main():
                 writable = lex("update-intent", "--generate-cli-skeleton", "input")
             settings = {
                 key: value for key, value in intent.items()
-                if key in writable and value is not None
+                if key in writable and key != "sampleUtterances" and value is not None
             }
             settings.update(scope)
-            settings.update(
-                intentId=intent_id, intentName=name, sampleUtterances=samples, **hooks
-            )
+            settings.update(intentId=intent_id, **updates)
             lex("update-intent", **settings)
         changed = True
 

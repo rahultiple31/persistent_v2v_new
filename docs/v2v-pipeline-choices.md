@@ -77,6 +77,12 @@ module in the existing Connect state and omit the extra moved-flow targets.
 The endpoint associations retain the existing security groups. Run Plan and
 Apply separately for each choice before deploying the Lambda attachments.
 
+For the security group name change, run `lambda_security_groups` in the V2V
+pipeline and `lambda_internet_security_group` in the Dev SSO pipeline before
+redeploying the Lambda attachments, including `lambda_vpc_config` in Dev SSO.
+The group creation runs remove the previous groups and their rules from
+Terraform state and retain those resources in AWS during the cutover.
+
 `connect` still requires the VMX3 queue, beep-prompt, and timestamper Lambda
 ARN variables. An individual Lambda choice does not require those unrelated
 VMX3 inputs. `connect-resources` retains its separate backend key and requires

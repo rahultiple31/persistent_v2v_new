@@ -13,6 +13,7 @@ parameters:
       - lambda_vpc_config
       - lex_customer_queue_locale
       - lex_it_support_fr_ca_cleanup
+      - lex_it_support_hi_in_cleanup
       - lex_qinconnect_locale
       - lex_yes_no_locale
       - agentcoregateway
@@ -44,6 +45,8 @@ variables:
     terraformTarget: 'module.lex_it_support_queue_fr_ca'
   ${{ if or(eq(parameters.targetModule, 'lex_qinconnect_locale'), eq(parameters.targetModule, 'lex_it_support_fr_ca_cleanup')) }}:
     terraformTarget: 'module.lex_fr_ca'
+  ${{ if eq(parameters.targetModule, 'lex_it_support_hi_in_cleanup') }}:
+    terraformTarget: 'terraform_data.lex_it_support_hi_in_cleanup'
   ${{ if eq(parameters.targetModule, 'lex_yes_no_locale') }}:
     terraformTarget: 'module.lex_yes_no_fr_ca'
   ${{ if eq(parameters.targetModule, 'agentcoregateway') }}:
@@ -93,9 +96,15 @@ stages:
               terraform plan -input=false -no-color -lock-timeout=5m \
                 "-target=$TERRAFORM_TARGET" -out="$plan_file"
 
-              if ! terraform show -json "$plan_file" | jq -e '
+              if ! terraform show -json "$plan_file" | jq -e --arg target "$TERRAFORM_TARGET" '
                 all(.resource_changes[]?;
-                  .address | test("^module\\.(snow_lambda_vpc_access_policy|lambda_internet_security_group|snow_lambda_vpc|lex_it_support_queue_fr_ca|lex_fr_ca|lex_yes_no_fr_ca|agentcoregateway)\\.")
+                  if $target == "terraform_data.lex_it_support_hi_in_cleanup" then
+                    .address == $target
+                  elif .address == "data.aws_security_group.snow_lambda_core" then
+                    $target == "module.snow_lambda_vpc"
+                  else
+                    .address | test("^module\\.(snow_lambda_vpc_access_policy|lambda_internet_security_group|snow_lambda_vpc|lex_it_support_queue_fr_ca|lex_fr_ca|lex_yes_no_fr_ca|agentcoregateway)\\.")
+                  end
                 )
               ' > /dev/null; then
                 echo "Terraform plan could not be verified against the dev-sso-env module scope." >&2

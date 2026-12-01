@@ -851,7 +851,7 @@ module "views_lambda" {
   vpc_id                   = var.lambda_vpc_id
   subnet_ids               = var.lambda_subnet_ids
   security_group_ids       = var.lambda_additional_security_group_ids
-  core_security_group_name = "${local.name_prefix}-LAMBDA-core-sg"
+  core_security_group_name = "BTSGSD-DEV-US-LAMBDA-core-sg"
   common_tags              = local.common_tags
 }
 
