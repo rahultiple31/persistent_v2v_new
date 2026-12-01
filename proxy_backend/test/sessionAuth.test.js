@@ -10,7 +10,6 @@ import { SESSION_COOKIE, SIGN_IN_COOKIE, createSealer, parseCookies } from "../s
 import { createSessionAuth } from "../src/sessionAuth.js";
 import { createOidcClient } from "../src/services/oidcClient.js";
 import { createSecretSource } from "../src/services/secrets.js";
-import { createTestSignIn } from "../src/services/testSignIn.js";
 import { ALLOWED_ORIGIN, end, runClient, silentLogger, start, startTestServer, testConfig } from "./helpers.js";
 
 const PING = "https://sso.example.com";
@@ -99,7 +98,7 @@ function request(url, { method = "GET", headers = {}, body } = {}) {
 const cookieSet = (response, name) => (response.headers["set-cookie"] ?? []).find((value) => value.startsWith(`${name}=`));
 const cookiePair = (response, name) => cookieSet(response, name)?.split(";")[0];
 
-async function setup({ env = {}, testSignIn = null } = {}) {
+async function setup({ env = {} } = {}) {
   const config = testConfig(bffEnv(env));
   const clock = { now: Date.now() };
   const ping = fakePing();
@@ -109,11 +108,10 @@ async function setup({ env = {}, testSignIn = null } = {}) {
     settings: config.bff,
     oidc: createOidcClient(config.bff.oidc, { clientSecret, fetchImpl: ping.fetch, jwks: JWKS }),
     sealer: createSealer({ keys: () => keys.values }),
-    testSignIn,
     logger: silentLogger,
     now: () => clock.now,
   });
-  const server = await startTestServer({ config, sessionAuth, testSignIn });
+  const server = await startTestServer({ config, sessionAuth });
   return { server, ping, clock, keys, clientSecret };
 }
 
@@ -209,7 +207,6 @@ test("Sign-in: the code is swapped with the secret in the header and PKCE; the s
   const session = await request(`${ctx.server.httpUrl}/auth/session`, { headers: { ...PAGE, cookie } });
   assert.equal(session.status, 200);
   assert.equal(session.json.signedIn, true);
-  assert.equal(session.json.test, false);
   assert.equal(session.json.expiresAt, ctx.clock.now + 12 * 60 * MINUTE);
 
   const ws = await runClient(ctx.server.wsUrl, [JSON.stringify({ type: "auth" }), start("nova"), end()], { headers: { cookie } });
@@ -363,31 +360,6 @@ test("Sign-out: revokes the refresh token with the secret, deletes the cookie an
   await ctx.server.close();
 });
 
-test("Test sign-in (bff): the password gives a session cookie, which ends when the password changes", async () => {
-  const secrets = { value: "test-password-1", async send() { return { SecretString: this.value }; } };
-  const testSignIn = createTestSignIn({ secrets, secretId: "v2v/poc/test-sign-in", logger: silentLogger });
-  await testSignIn.start();
-  testSignIn.stop();
-  const ctx = await setup({ testSignIn });
-  const post = (headers, password = "test-password-1") =>
-    request(`${ctx.server.httpUrl}/api/test-sign-in`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ name: "Tester", password }) });
-  assert.equal((await post({})).status, 403, "the request header is required");
-  assert.equal((await post(PAGE, "wrong-password-x")).status, 401);
-  const ok = await post(PAGE);
-  assert.equal(ok.status, 200);
-  assert.equal(ok.json.test, true);
-  const cookie = cookiePair(ok, SESSION_COOKIE);
-  const ws = await runClient(ctx.server.wsUrl, [JSON.stringify({ type: "auth" }), start("nova"), end()], { headers: { cookie } });
-  assert.equal(ws.code, CLOSE_CODES.NORMAL);
-  const out = await request(`${ctx.server.httpUrl}/auth/logout`, { method: "POST", headers: { ...PAGE, cookie } });
-  assert.equal(out.json.logoutUrl, "/", "a tester signs out back to the app, not to Ping");
-
-  secrets.value = "test-password-2";
-  await testSignIn.refresh();
-  assert.equal((await request(`${ctx.server.httpUrl}/auth/session`, { headers: { ...PAGE, cookie } })).status, 401);
-  await ctx.server.close();
-});
-
 test("Ping unreachable: the error names the network cause (name lookup, refused, timeout) and the host", async () => {
   const config = testConfig(bffEnv());
   const lookupFailed = Object.assign(new TypeError("fetch failed"), {
@@ -409,10 +381,10 @@ test("Ping unreachable: the error names the network cause (name lookup, refused,
 test("Config: bff mode needs the session key; Ping settings are all-or-nothing, https, and the site's root as redirect URI", () => {
   const core = { BEDROCK_REGION: "us-east-1", NOVA_MODEL_ID: "m", AUTH_MODE: "bff" };
   assert.throws(() => loadConfig(core), /SESSION_KEY_SECRET_ID/);
-  const testOnly = loadConfig({ ...core, SESSION_KEY_SECRET_ID: "k" });
-  assert.deepEqual(testOnly.bff.oidc, { configured: false });
-  assert.equal(testOnly.bff.sessionMs, 12 * 60 * MINUTE);
-  assert.equal(testOnly.bff.checkMs, 30 * MINUTE);
+  const noPing = loadConfig({ ...core, SESSION_KEY_SECRET_ID: "k" });
+  assert.deepEqual(noPing.bff.oidc, { configured: false });
+  assert.equal(noPing.bff.sessionMs, 12 * 60 * MINUTE);
+  assert.equal(noPing.bff.checkMs, 30 * MINUTE);
   const full = bffEnv();
   delete full.OIDC_TOKEN_ENDPOINT;
   assert.throws(() => loadConfig({ ...core, ...full }), /required too: OIDC_TOKEN_ENDPOINT/);

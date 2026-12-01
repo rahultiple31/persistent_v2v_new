@@ -11,7 +11,6 @@ credentials.
 | `POST /api/fallback` | One Translate + Polly request (the backup translation) |
 | `GET /api/translation-mode` | The `forceBackupTranslation` switch, as `{"forceBackup": true}` or `false` |
 | `GET /api/voicemail?key=<vmx3_recording_key>` | One VMX3 voicemail recording (WAV), read from `VOICEMAIL_BUCKET`; `404 voicemailOff` without it |
-| `GET`, `POST /api/test-sign-in` | The temporary test sign-in, only while it is switched on |
 | `GET /healthz` | Health check for the load balancer and the container |
 
 WebSocket protocol ([src/server.js](src/server.js)): the first frame is `{"type":"auth","token":"<access token>"}`,
@@ -26,12 +25,12 @@ them (below).
 - **Tokens.** Every WebSocket and API request needs an access token from the corporate identity provider,
   checked locally against its signing keys (JWKS): signature, issuer, audience, expiry, a `sub` claim, and the
   group claim when `ALLOWED_GROUPS` is set. The token travels in the first frame or the `Authorization`
-  header, never in a URL. The test sign-in's tokens are checked against the test password's key.
+  header, never in a URL.
 - **Permissions.** The task role can call only `bedrock:InvokeModel` on the configured Nova Sonic model, plus
   Transcribe streaming, `translate:TranslateText` and `polly:SynthesizeSpeech` in the configured Region, and
   read the `forceBackupTranslation` and `promptVersions` parameters, the prompts (`kms:Decrypt` only through
-  Parameter Store and only for the prompts), and its secrets (the test sign-in password; with `bff` the
-  session key and client secret). With voicemail playback: `s3:GetObject` on the recordings bucket's
+  Parameter Store and only for the prompts), and with `bff` its secrets (the session key and client
+  secret). With voicemail playback: `s3:GetObject` on the recordings bucket's
   `.wav` files only, and `kms:Decrypt` only through S3 (for a bucket with its own KMS key).
 - **Voicemail.** The recording's name comes from the page, so only VMX3 names (`YYYY/MM/DD/<contact ID>.wav`)
   are read, and only from the one bucket. Any signed-in agent can play a voicemail whose name they have; every
@@ -61,7 +60,7 @@ All set by the CDK stack (`cdk-stacks/lib/private-poc-stack.ts`); listed here fo
 | `OIDC_GROUP_CLAIM` (the claim listing the user's groups) | when `ALLOWED_GROUPS` is set | |
 | `ALLOWED_GROUPS` (comma-separated) | no | any user |
 | `SESSION_KEY_SECRET_ID` (Secrets Manager secret: the session cookie key) | `bff` | |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET_ID` (Secrets Manager secret), `OIDC_REDIRECT_URI` (the site's root), `OIDC_AUTHORIZATION_ENDPOINT`, `OIDC_TOKEN_ENDPOINT`, `OIDC_JWKS_URI` | `bff`: all or none; none means only the test sign-in works | |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET_ID` (Secrets Manager secret), `OIDC_REDIRECT_URI` (the site's root), `OIDC_AUTHORIZATION_ENDPOINT`, `OIDC_TOKEN_ENDPOINT`, `OIDC_JWKS_URI` | `bff`: all or none; none means nobody can sign in | |
 | `OIDC_REVOCATION_ENDPOINT`, `OIDC_END_SESSION_ENDPOINT`, `OIDC_USERINFO_ENDPOINT`, `OIDC_POST_LOGOUT_REDIRECT_URI`, `OIDC_SCOPE` | no (`bff`) | none; `OIDC_REDIRECT_URI`; `openid` |
 | `SESSION_HOURS`, `SESSION_CHECK_MINUTES`, `SECRETS_REFRESH_MS` | no (`bff`) | `12`, `30`, `300000` |
 | `ALLOWED_ORIGINS` (comma-separated) | yes when `NODE_ENV=production` | any origin |
@@ -72,7 +71,6 @@ All set by the CDK stack (`cdk-stacks/lib/private-poc-stack.ts`); listed here fo
 | `FORCE_BACKUP_PARAMETER` (Parameter Store name of the backup switch) | no | switch off |
 | `PROMPT_VERSIONS_PARAMETER` (the approved prompt versions), `PROMPT_PARAMETER_PREFIX` (the prompts' names without the language) | no, both or neither | built-in prompts |
 | `PROMPT_REFRESH_MS` | no | `30000` |
-| `TEST_SIGN_IN_SECRET_ID` (Secrets Manager secret: the test sign-in password, 12+ characters, or `off`) | no | no test sign-in |
 | `SECRETS_REGION` (Secrets Manager) | no | `AWS_REGION`, else `BEDROCK_REGION` |
 | `VOICEMAIL_BUCKET` (the VMX3 recordings bucket), `VOICEMAIL_REGION` | no | no voicemail playback; `AWS_REGION`, else `BEDROCK_REGION` |
 | `SSM_REGION` | no | `AWS_REGION`, else `BEDROCK_REGION` |
@@ -81,8 +79,7 @@ All set by the CDK stack (`cdk-stacks/lib/private-poc-stack.ts`); listed here fo
 | `MAX_CONNECTIONS`, `MAX_CONNECTIONS_PER_USER`, `FALLBACK_REQUESTS_PER_MINUTE`, `VOICEMAIL_REQUESTS_PER_MINUTE` | no | `2000`, `12`, `60`, `30` |
 | `DRAIN_TIMEOUT_MS`, `HEARTBEAT_INTERVAL_MS`, `AUTH_TIMEOUT_MS` | no | `100000`, `25000`, `10000` |
 
-The two switches (the backup parameter and the test sign-in secret) are read every 30 seconds, so changing them
-needs no deployment. With `forceBackupTranslation`
+The backup switch is read every 30 seconds, so changing it needs no deployment. With `forceBackupTranslation`
 = `true`, new calls start on Transcribe + Translate + Polly and calls in progress move to it within about a
 minute.
 

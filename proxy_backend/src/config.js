@@ -54,9 +54,8 @@ const httpsUrl = (env, name) => {
 };
 
 /**
- * The server-side sign-in (AUTH_MODE=bff). The session key is always required: test sign-in sessions use it
- * too. Without OIDC_ISSUER the identity provider is not set up yet and only the test sign-in works; with it,
- * a half-filled client fails startup. Secrets (the client secret, the session key) are named here, never
+ * The server-side sign-in (AUTH_MODE=bff). The session key is always required. Without OIDC_ISSUER the
+ * identity provider is not set up yet and nobody can sign in; with it, a half-filled client fails startup. Secrets (the client secret, the session key) are named here, never
  * given: the proxy reads them from Secrets Manager.
  */
 function bffConfig(env, allowedGroups) {
@@ -198,11 +197,8 @@ export function loadConfig(env = process.env) {
     forceBackupParameter: env.FORCE_BACKUP_PARAMETER?.trim() || null,
     // The interpreter prompts in Parameter Store. Not set: the built-in prompts.
     prompts: promptsConfig(env),
-    // The temporary test sign-in's secret in Secrets Manager, its password (services/testSignIn.js). Not set:
-    // there is no test sign-in.
-    testSignInSecretId: env.TEST_SIGN_IN_SECRET_ID?.trim() || null,
     ssmRegion: env.SSM_REGION?.trim() || env.AWS_REGION?.trim() || bedrockRegion,
-    // Secrets Manager: the test sign-in password, and with AUTH_MODE=bff the client secret and the session key.
+    // Secrets Manager: with AUTH_MODE=bff, the client secret and the session key.
     secretsRegion: env.SECRETS_REGION?.trim() || env.AWS_REGION?.trim() || bedrockRegion,
     voicemail: voicemailConfig(env, bedrockRegion),
     limits: Object.freeze({
@@ -223,7 +219,6 @@ export function loadConfig(env = process.env) {
       drainMs: positiveInt(env, "DRAIN_TIMEOUT_MS", 100_000),
       // fix 6: how often the forceBackupTranslation switch is read.
       translationModeRefreshMs: positiveInt(env, "TRANSLATION_MODE_REFRESH_MS", 30_000),
-      testSignInRefreshMs: positiveInt(env, "TEST_SIGN_IN_REFRESH_MS", 30_000),
       // How often the approved prompt versions are read.
       promptRefreshMs: positiveInt(env, "PROMPT_REFRESH_MS", 30_000),
     }),

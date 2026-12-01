@@ -35,8 +35,8 @@ export function createAwsClients(config) {
     polly: new PollyClient({ region: config.pollyRegion }),
     // Parameter Store: the forceBackupTranslation switch (fix 6) and the interpreter prompts, when configured.
     ssm: config.forceBackupParameter || config.prompts ? new SSMClient({ region: config.ssmRegion }) : null,
-    // The test sign-in password, and the server-side sign-in's (AUTH_MODE=bff) client secret and session key.
-    secrets: config.bff || config.testSignInSecretId ? new SecretsManagerClient({ region: config.secretsRegion }) : null,
+    // The server-side sign-in's (AUTH_MODE=bff) client secret and session key.
+    secrets: config.bff ? new SecretsManagerClient({ region: config.secretsRegion }) : null,
     // Voicemail playback: reads recordings from the VMX3 bucket (through the VPC's S3 gateway endpoint). A
     // stalled read gives up after 30 s without data, so the agent sees an error rather than waiting forever.
     s3: config.voicemail

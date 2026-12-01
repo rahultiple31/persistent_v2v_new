@@ -32,7 +32,6 @@ import {
   registerSessionHooks,
   restoreSession,
   setRedirectURI,
-  setTestSession,
   startSessionExpiryWatch,
   startTokenRefreshTimer,
 } from "./utils/authUtility";
@@ -61,7 +60,6 @@ import {
   SourceUtterance,
 } from "./utils/translationGuards";
 import { CONNECT_CONFIG } from "./config";
-import { askForTestSignIn, isTestSignInOn } from "./utils/testSignIn";
 import { fetchTranslationMode, fetchVoicemailRecording, pingProxy, warmProxyConnections } from "./utils/proxyTransport";
 import { createAppVersionWatch } from "./utils/appVersionWatch";
 import { createHealthMonitor } from "./utils/healthMonitor";
@@ -1821,14 +1819,6 @@ async function initializeApp() {
       } catch (_) {
         // Storage unavailable: nothing to reset.
       }
-      return;
-    }
-
-    // Temporary test sign-in, while its switch is on: ask for the test password.
-    if (await isTestSignInOn()) {
-      setTestSession(await askForTestSignIn());
-      startTokenRefreshTimer();
-      showApp();
       return;
     }
 

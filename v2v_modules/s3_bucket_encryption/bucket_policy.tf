@@ -6,9 +6,9 @@ data "aws_partition" "current" {}
 
 data "aws_iam_policy_document" "bucket" {
   statement {
-    sid       = "DenyInsecureTransport"
-    effect    = "Deny"
-    actions   = ["s3:*"]
+    sid     = "DenyInsecureTransport"
+    effect  = "Deny"
+    actions = ["s3:*"]
     resources = [
       "arn:${data.aws_partition.current.partition}:s3:::${var.bucket_name}",
       "arn:${data.aws_partition.current.partition}:s3:::${var.bucket_name}/*",

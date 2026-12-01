@@ -120,8 +120,8 @@ module "aiagent_survey_flow" {
   }
 
   settings = merge(local.connect_flow_settings, {
-    survey_data_table_id      = local.survey_data_table_id
-    timestamper_lambda_arn    = module.voicemail[0].timestamper_lambda_arn
+    survey_data_table_id     = local.survey_data_table_id
+    timestamper_lambda_arn   = module.voicemail[0].timestamper_lambda_arn
     voicemail_flow_module_id = module.voicemail[0].flow_module.id
     yesno_bot_alias_arn = (
       var.lex_yesno_bot_alias_arn != null ? var.lex_yesno_bot_alias_arn :
@@ -851,7 +851,7 @@ module "views_lambda" {
   vpc_id                   = var.lambda_vpc_id
   subnet_ids               = var.lambda_subnet_ids
   security_group_ids       = var.lambda_additional_security_group_ids
-  core_security_group_name = "BTSGSD-DEV-US-LAMBDA-core-sg"
+  core_security_group_name = "${local.name_prefix}-LAMBDA-core-sg"
   common_tags              = local.common_tags
 }
 

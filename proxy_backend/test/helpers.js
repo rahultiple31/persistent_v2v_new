@@ -96,7 +96,6 @@ export async function startTestServer({
   config = testConfig(),
   clients = {},
   verifier = fakeVerifier,
-  testSignIn = null,
   sessionAuth = null,
   tls = null,
   prompts = undefined,
@@ -105,7 +104,6 @@ export async function startTestServer({
   const proxy = createProxyServer({
     config,
     verifier,
-    testSignIn,
     sessionAuth,
     tls,
     ...(prompts ? { prompts } : {}),

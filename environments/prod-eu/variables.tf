@@ -68,5 +68,5 @@ variable "app_name" {
   description = "Application name used for tags."
   type        = string
   # Preserve the existing EU Application tag during the move.
-  default     = "btsgsd-prod-us-east-1"
+  default = "btsgsd-prod-us-east-1"
 }

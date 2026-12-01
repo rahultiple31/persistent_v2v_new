@@ -9,11 +9,12 @@ ai_region           = "us-east-1"
 stack_name          = "BTSGSD-V2V-US-POC"
 nova_sonic_model_id = "amazon.nova-2-sonic-v1:0"
 ssm_hierarchy       = "/BTSGSD/V2V/US/POC/"
-# Test sign-in (for testing until Ping is reachable): its password is this
-# Secrets Manager secret, README: key
-# "password", 12+ characters; "off" or no secret = off). Ping sign-in (OIDC
-# below) works alongside it. Empty = the test sign-in is removed completely.
-test_sign_in_secret_name = "/BTSGSD/V2V/US/POC/testSignIn"
+# Backup translation switch (SSM forceBackupTranslation):
+#   true  = every call uses Transcribe + Translate + Polly
+#   false = Nova Sonic
+# To change it: edit this line, merge to main, then run the pipeline for
+# v2v-resources-dev, module ssm.
+force_backup_translation = true
 
 # Voicemail playback in the page: the live VMX3's recordings bucket
 # (confirmed 2026-11-06). Empty = off.

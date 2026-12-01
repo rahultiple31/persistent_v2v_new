@@ -80,11 +80,10 @@ const SIGN_IN_ERRORS = {
 /**
  * @param {object} deps
  * @param {object} deps.settings - config.bff
- * @param {object|null} deps.oidc - services/oidcClient.js; null while Ping is not configured (test sign-in only)
+ * @param {object|null} deps.oidc - services/oidcClient.js; null while Ping is not configured (nobody can sign in)
  * @param {object} deps.sealer - session.js createSealer()
- * @param {object|null} [deps.testSignIn] - services/testSignIn.js
  */
-export function createSessionAuth({ settings, oidc, sealer, testSignIn = null, logger, now = () => Date.now() }) {
+export function createSessionAuth({ settings, oidc, sealer, logger, now = () => Date.now() }) {
   const { sessionMs, checkMs } = settings;
   const { allowedGroups, groupClaim } = settings.oidc.configured ? settings.oidc : { allowedGroups: [], groupClaim: null };
   // One renewal per refresh token at a time, when several requests arrive together. (Across the two tasks
@@ -102,7 +101,7 @@ export function createSessionAuth({ settings, oidc, sealer, testSignIn = null, l
 
   // How long this session may open connections without a check with Ping: up to one check interval after
   // the check that is due, and never past the end of the session.
-  const validUntil = (session) => (session.m === "ping" ? Math.min(session.exp, session.chk + checkMs) : session.exp);
+  const validUntil = (session) => Math.min(session.exp, session.chk + checkMs);
 
   function sessionCookie(session) {
     let value = sealer.seal(SESSION_COOKIE, session);
@@ -233,9 +232,7 @@ export function createSessionAuth({ settings, oidc, sealer, testSignIn = null, l
     let session = opened.payload;
     let changed = opened.stale; // sealed with the previous key: seal it again with the current one
     if (!(session.exp > now())) return signedOut("expired");
-    if (session.m === "test") {
-      if (!testSignIn?.on || testSignIn.keyId !== session.tk) return signedOut("testSignInEnded");
-    } else if (session.m !== "ping") {
+    if (session.m !== "ping") {
       return signedOut("unreadable");
     } else if (session.rt && now() >= session.chk && oidc) {
       const result = await renew(session);
@@ -250,7 +247,7 @@ export function createSessionAuth({ settings, oidc, sealer, testSignIn = null, l
     return send(
       res,
       200,
-      { signedIn: true, test: session.m === "test", expiresAt: session.exp, validUntil: validUntil(session) },
+      { signedIn: true, expiresAt: session.exp, validUntil: validUntil(session) },
       changed ? { "Set-Cookie": sessionCookie(session) } : {},
     );
   }
@@ -263,7 +260,7 @@ export function createSessionAuth({ settings, oidc, sealer, testSignIn = null, l
       await Promise.race([revoked, sleep(REVOKE_WAIT_MS)]);
     }
     if (session?.sub) logger.info("signed out", { userId: session.sub, method: session.m });
-    const logoutUrl = session?.m === "test" ? "/" : (oidc?.logoutUrl() ?? "/");
+    const logoutUrl = oidc?.logoutUrl() ?? "/";
     return send(res, 200, { logoutUrl }, { "Set-Cookie": clearCookieHeader(SESSION_COOKIE) });
   }
 
@@ -304,22 +301,10 @@ export function createSessionAuth({ settings, oidc, sealer, testSignIn = null, l
       const session = readSession(req)?.payload;
       if (!session) throw new SessionError("NoSessionError", "Not signed in");
       if (!(session.exp > now())) throw new SessionError("SessionExpiredError", "The session has ended");
-      if (session.m === "test") {
-        if (!testSignIn?.on || testSignIn.keyId !== session.tk) throw new SessionError("TestSessionEndedError", "Test sign-in was switched off or its password changed");
-      } else if (session.m !== "ping") {
-        throw new SessionError("NoSessionError", "Not signed in");
-      }
+      if (session.m !== "ping") throw new SessionError("NoSessionError", "Not signed in");
       const until = validUntil(session);
       if (!(until > now())) throw new SessionError("SessionCheckOverdueError", "The session must be renewed first (/auth/session)");
       return { userId: session.sub, expiresAt: until };
-    },
-
-    /** The Set-Cookie value and expiry for a test sign-in by `name` (services/testSignIn.js checked the password). */
-    testSession(name) {
-      if (!sealer.ready) throw new SessionError("SessionKeyUnavailableError", "Session key not loaded");
-      const at = now();
-      const session = { v: 1, m: "test", sub: `test:${name}`, iat: at, exp: at + testSignIn.sessionMs, chk: at + testSignIn.sessionMs, tk: testSignIn.keyId };
-      return { cookie: sessionCookie(session), expiresAt: session.exp };
     },
   };
 }

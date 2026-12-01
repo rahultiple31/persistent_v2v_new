@@ -58,7 +58,7 @@ variable "log_group_arn" {
 }
 
 variable "secret_names" {
-  description = "Names of the Secrets Manager secrets the task may read (server-side sign-in, test sign-in password). Empty: no Secrets Manager access."
+  description = "Names of the Secrets Manager secrets the task may read (server-side sign-in). Empty: no Secrets Manager access."
   type        = list(string)
   default     = []
 }

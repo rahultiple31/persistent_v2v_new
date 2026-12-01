@@ -8,7 +8,6 @@ import {
   serverLogout,
   serverSessionAuth,
   sessionExpiresAt,
-  setSession,
   startSessionPolling,
 } from "./serverSession";
 
@@ -197,18 +196,6 @@ async function getTokens(code, codeVerifier) {
 // a shared PC could copy them, and they are gone when the tab closes. A reload therefore signs in again,
 // which with SSO is a few automatic redirects.
 let _tokens = null;
-// Signed in with the temporary test sign-in (utils/testSignIn.js): no identity provider session to end.
-let testSession = false;
-
-/** Starts a session from the proxy's test sign-in: an access token, or (server-side sign-in) a cookie it set. */
-export function setTestSession({ accessToken, expiresAt }) {
-  testSession = true;
-  if (SERVER_SIDE) {
-    setSession({ expiresAt, test: true });
-    return;
-  }
-  _tokens = { accessToken, idToken: null, refreshToken: null };
-}
 
 function setTokens(tokens) {
   _tokens = {
@@ -479,18 +466,13 @@ export function completePendingSignOut() {
 
 export async function logout() {
   if (SERVER_SIDE) {
-    // The proxy ends the session and revokes the refresh token; then Ping's sign-out (or the app, for a tester).
+    // The proxy ends the session and revokes the refresh token; then Ping's sign-out.
     window.location.href = await serverLogout();
     return;
   }
   const refreshToken = getToken("refreshToken");
   const idToken = getToken("idToken");
   _tokens = null;
-  if (testSession) {
-    // Back to the app, which asks for the test password again (or signs in normally once it is off).
-    window.location.href = getRedirectURI();
-    return;
-  }
   const endpoints = await getEndpoints().catch(() => null);
 
   // Revoke the refresh token, so a copy of it cannot mint new access tokens after sign-out. Bounded, so

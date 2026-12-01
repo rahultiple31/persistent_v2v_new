@@ -130,48 +130,22 @@ target group deregistration delay and the 120-second task stop timeout.
 
 ---
 
-## Runtime operations (no Terraform needed)
+## Runtime operations
 
 ### Toggle backup translation mode
 
-The proxy polls this SSM parameter every 30 seconds. No redeployment required.
+Set `force_backup_translation` in `terraform.dev.tfvars`, merge to `main`, then
+run the pipeline with target environment `v2v-resources-dev` and target module
+`ssm`.
 
-```bash
-# Force all calls to Transcribe + Translate + Polly
-aws ssm put-parameter \
-  --name  "/V2V/POC/forceBackupTranslation" \
-  --value "true" \
-  --overwrite
+| Value | Result |
+|-------|--------|
+| `true` | Every call uses Transcribe + Translate + Polly |
+| `false` | Nova Sonic |
 
-# Restore Nova Sonic
-aws ssm put-parameter \
-  --name  "/V2V/POC/forceBackupTranslation" \
-  --value "false" \
-  --overwrite
-```
-
-### Create the test sign-in secret (one-time, manual)
-
-The test sign-in password is a Secrets Manager secret, created by hand in the
-console; it is never in Terraform, tfvars or the state. Terraform only passes
-its name (`test_sign_in_secret_name`, `/BTSGSD/V2V/US/POC/testSignIn`) to the tasks and
-lets the task role read it. The tasks re-read it every 30 seconds, so changing
-it needs no deployment, and switching off (or a new password) ends every test
-session. Create it **before** the deploy, in this account and Region:
-
-1. Secrets Manager console > Store a new secret > Other type of secret.
-2. Key/value pairs: key `password`, value the test password (12 characters or
-   more). The Plaintext tab with only the password works too.
-3. Encryption key: `aws/secretsmanager` (the default).
-4. Secret name: `/BTSGSD/V2V/US/POC/testSignIn` (exactly, with the leading `/`).
-   No rotation. Store. (The old Parameter Store value of the same name is no
-   longer read; delete it by hand.)
-
-New password, or off: open the secret > Retrieve secret value > Edit, and enter
-the new password, or `off`. Deleting the secret switches it off too. If the
-password form does not appear on the site, the proxy log says why (search the
-log group for `test sign-in`). Empty `test_sign_in_secret_name` removes the
-test sign-in completely.
+Terraform writes the value to `<ssm_hierarchy>forceBackupTranslation`. The proxy
+polls it every 30 seconds, so no redeployment is required. A value changed by
+hand in the console is put back by the next apply.
 
 ### Voicemail playback (`voicemail_recordings_bucket`)
 
@@ -259,7 +233,7 @@ can sign in.
 | `aws_security_group.alb` | Ingress from VDI CIDRs → port 80/443; egress to service SG → 8443 |
 | `aws_security_group.service` | Ingress from ALB SG → 8443; egress HTTPS to anywhere |
 | `aws_security_group.endpoint` | Ingress HTTPS from service SG + extra CIDRs |
-| `aws_vpc_endpoint.interface[*]` | bedrock-runtime, transcribestreaming, translate, polly, ssm, ecr.api, ecr.dkr, logs; + secretsmanager when `secretsmanager_endpoint = true` (bff or test sign-in) |
+| `aws_vpc_endpoint.interface[*]` | bedrock-runtime, transcribestreaming, translate, polly, ssm, ecr.api, ecr.dkr, logs; + secretsmanager when `secretsmanager_endpoint = true` (bff only) |
 
 ### `alb`
 | Resource | Description |
@@ -283,7 +257,7 @@ can sign in.
 ### `ssm`
 | Resource | Description |
 |----------|-------------|
-| `aws_ssm_parameter.force_backup_translation` | `/V2V/POC/forceBackupTranslation` — runtime switch |
+| `aws_ssm_parameter.force_backup_translation` | `/V2V/POC/forceBackupTranslation` — runtime switch, set by `force_backup_translation` |
 | `aws_ssm_parameter.bedrock_region` | `/V2V/POC/bedrockRegion` — informational |
 | `aws_ssm_parameter.prompt_versions` | `/V2V/POC/promptVersions` — approved interpreter prompt versions, `{}` at first; value changed by hand only |
 

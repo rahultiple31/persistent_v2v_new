@@ -7,7 +7,6 @@ import { createAwsClients } from "./awsClients.js";
 import { createProxyServer } from "./server.js";
 import { createTranslationModeSource } from "./services/translationMode.js";
 import { createPromptStore } from "./services/promptStore.js";
-import { createTestSignIn, withTestSignIn } from "./services/testSignIn.js";
 import { createSecretSource } from "./services/secrets.js";
 import { createOidcClient } from "./services/oidcClient.js";
 import { createSealer } from "./session.js";
@@ -60,14 +59,6 @@ const prompts = createPromptStore({
   logger,
 });
 await prompts.start();
-// The temporary test sign-in, switched on and off with its secret in Secrets Manager.
-const testSignIn = config.testSignInSecretId
-  ? createTestSignIn({ secrets: clients.secrets, secretId: config.testSignInSecretId, refreshMs: config.timeouts.testSignInRefreshMs, logger })
-  : null;
-if (testSignIn) {
-  await testSignIn.start();
-  if (config.authMode !== "bff") verifier = withTestSignIn(verifier, testSignIn);
-}
 
 // The server-side sign-in (AUTH_MODE=bff). The secrets are read before accepting traffic; if Secrets Manager
 // cannot be reached, start anyway: the site stays up, the error is in the log, and the read is retried.
@@ -80,18 +71,17 @@ if (config.bff) {
   sessionKey = secretSource(config.bff.sessionKeySecretId, "session key", true);
   clientSecret = config.bff.oidc.configured ? secretSource(config.bff.oidc.clientSecretId, "identity provider client secret", false) : null;
   await Promise.all([sessionKey.start(), clientSecret?.start()]);
-  if (!config.bff.oidc.configured) logger.warn("no identity provider configured: only the test sign-in can sign in until OIDC_ISSUER is set");
+  if (!config.bff.oidc.configured) logger.warn("no identity provider configured: nobody can sign in until OIDC_ISSUER is set");
   sessionAuth = createSessionAuth({
     settings: config.bff,
     oidc: config.bff.oidc.configured ? createOidcClient(config.bff.oidc, { clientSecret }) : null,
     sealer: createSealer({ keys: () => [sessionKey.current, sessionKey.previous] }),
-    testSignIn,
     logger,
   });
 }
 // SERVER_TLS=self-signed: a new key and certificate for this task, kept in memory only.
 const tls = config.serverTls === "self-signed" ? await createSelfSignedCertificate() : null;
-const proxy = createProxyServer({ config, verifier, clients, logger, translationMode, testSignIn, sessionAuth, tls, prompts });
+const proxy = createProxyServer({ config, verifier, clients, logger, translationMode, sessionAuth, tls, prompts });
 const address = await proxy.listen(config.port);
 logger.info("proxy listening", {
   port: address.port,
@@ -116,7 +106,6 @@ logger.info("proxy listening", {
       }
     : {}),
   groupRestricted: config.allowedGroups.length > 0,
-  testSignInSecret: config.testSignInSecretId,
   voicemailBucket: config.voicemail?.bucket ?? null,
   siteFiles: proxy.siteFileCount,
 });
@@ -128,7 +117,6 @@ async function stop(signal) {
   logger.info("shutdown requested", { signal });
   translationMode.stop();
   prompts.stop();
-  testSignIn?.stop();
   sessionKey?.stop();
   clientSecret?.stop();
   try {

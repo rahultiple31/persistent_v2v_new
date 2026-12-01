@@ -4,9 +4,8 @@
 #   • ECS Task Execution Role  (pull from ECR, write CloudWatch logs)
 #   • ECS Task Role            (call Bedrock / Transcribe / Translate / Polly /
 #                               SSM, read the sign-in secrets in Secrets
-#                               Manager (bff, test sign-in password), and the
-#                               voicemail recordings in S3 — never exposed to
-#                               the browser)
+#                               Manager (bff), and the voicemail recordings
+#                               in S3 — never exposed to the browser)
 #
 # Mirrors CDK: PrivatePocStack > Service > taskDefinition + addToPrincipalPolicy
 ################################################################################
@@ -194,11 +193,10 @@ resource "aws_iam_role_policy" "ssm_prompts" {
 }
 
 # ── Policy 4 (optional): Secrets Manager — sign-in secrets ────────────────────
-# Only created when secret_names is not empty (auth_mode = "bff", or the test
-# sign-in). The secrets (the identity provider's client secret, the session
-# key, the test sign-in password) are created by hand; Terraform only grants
-# read access, by name: Secrets Manager adds 6 random characters to each
-# secret's ARN.
+# Only created when secret_names is not empty (auth_mode = "bff"). The secrets
+# (the identity provider's client secret, the session key) are created by
+# hand; Terraform only grants read access, by name: Secrets Manager adds 6
+# random characters to each secret's ARN.
 
 data "aws_iam_policy_document" "sign_in_secrets" {
   count = length(var.secret_names) > 0 ? 1 : 0

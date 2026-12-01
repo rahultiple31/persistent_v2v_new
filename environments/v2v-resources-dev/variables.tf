@@ -38,10 +38,11 @@ variable "ssm_hierarchy" {
   }
 }
 
-variable "test_sign_in_secret_name" {
-  description = "Name of the Secrets Manager secret that holds the temporary test sign-in password (12+ characters, or \"off\"). Created by hand in the console; Terraform only grants read access. Empty: the test sign-in is removed completely."
-  type        = string
-  default     = ""
+variable "force_backup_translation" {
+  description = "Backup translation switch (SSM forceBackupTranslation). true = every V2V call uses Transcribe + Translate + Polly instead of Nova Sonic; false = Nova Sonic."
+  type        = bool
+  default     = false
+  nullable    = false
 }
 
 variable "voicemail_recordings_bucket" {
@@ -253,7 +254,7 @@ variable "session_check_minutes" {
 }
 
 variable "secretsmanager_endpoint" {
-  description = "bff or test sign-in only: true creates a Secrets Manager interface endpoint. Set false in a VPC that already has one with private DNS (only one is allowed per VPC); that endpoint's security group must then allow 443 from the proxy tasks."
+  description = "bff only: true creates a Secrets Manager interface endpoint. Set false in a VPC that already has one with private DNS (only one is allowed per VPC); that endpoint's security group must then allow 443 from the proxy tasks."
   type        = bool
   default     = true
 }

@@ -20,19 +20,12 @@ locals {
   # holds only a session cookie and never calls the identity provider.
   bff = var.auth_mode == "bff"
 
-  # The test sign-in: its password is a Secrets Manager 
-  test_sign_in = var.test_sign_in_secret_name != ""
-
   # The Secrets Manager secrets the tasks may read: bff's session key and client
-  # secret (the client secret only once the identity provider is set), and the
-  # test sign-in password.
-  sign_in_secret_names = compact(concat(
-    local.bff ? [
-      var.session_key_secret_name,
-      var.oidc_issuer != "" ? var.oidc_client_secret_name : "",
-    ] : [],
-    [var.test_sign_in_secret_name],
-  ))
+  # secret (the client secret only once the identity provider is set).
+  sign_in_secret_names = local.bff ? compact([
+    var.session_key_secret_name,
+    var.oidc_issuer != "" ? var.oidc_client_secret_name : "",
+  ]) : []
 
   # ── Content-Security-Policy computation (mirrors CDK's contentSecurityPolicy()) ──
   # Extract scheme+host origin from a URL; returns "" on empty/invalid input.
@@ -130,7 +123,7 @@ locals {
   ]
   # bff: the secrets are named, never given; the proxy reads them from Secrets
   # Manager. The redirect URI is the site's root, as registered at the identity
-  # provider. Without oidc_issuer only the test sign-in works.
+  # provider. Without oidc_issuer nobody can sign in.
   container_env_bff = concat(
     [
       { name = "AUTH_MODE", value = "bff" },
@@ -158,18 +151,11 @@ locals {
   )
   container_env_sign_in = local.bff ? local.container_env_bff : local.container_env_oidc
 
-  # TEST_SIGN_IN_SECRET_ID only when the test sign-in secret is named
-  # (SECRETS_REGION is already set by bff).
-  container_env_test_sign_in = local.test_sign_in ? concat(
-    [{ name = "TEST_SIGN_IN_SECRET_ID", value = var.test_sign_in_secret_name }],
-    local.bff ? [] : [{ name = "SECRETS_REGION", value = var.aws_region }],
-  ) : []
-
   # Voicemail playback (GET /api/voicemail) only when a recordings bucket is set
   container_env_voicemail = var.voicemail_recordings_bucket != "" ? [
     { name = "VOICEMAIL_BUCKET", value = var.voicemail_recordings_bucket },
     { name = "VOICEMAIL_REGION", value = var.aws_region },
   ] : []
 
-  container_environment = concat(local.container_env_base, local.container_env_sign_in, local.container_env_test_sign_in, local.container_env_voicemail)
+  container_environment = concat(local.container_env_base, local.container_env_sign_in, local.container_env_voicemail)
 }

@@ -45,7 +45,7 @@ variables {
   vpc_id                   = "vpc-0bbbbbbbbbbbbbbbb"
   subnet_ids               = ["subnet-0cccccccccccccccc", "subnet-0dddddddddddddddd"]
   security_group_ids       = ["sg-0eeeeeeeeeeeeeeee"]
-  core_security_group_name = "BTSGSD-DEV-US-LAMBDA-core-sg"
+  core_security_group_name = "BTSGSD-V2V-US-LAMBDA-core-sg"
 }
 
 run "function_matches_the_deployed_views_lambda" {
@@ -90,7 +90,7 @@ run "function_runs_in_the_lambda_vpc" {
     condition = (
       toset(aws_lambda_function.this.vpc_config[0].subnet_ids) == toset(var.subnet_ids) &&
       toset(aws_lambda_function.this.vpc_config[0].security_group_ids) == toset(["sg-0eeeeeeeeeeeeeeee", "sg-0aaaaaaaaaaaaaaaa"]) &&
-      data.aws_security_group.lambda_core.name == "BTSGSD-DEV-US-LAMBDA-core-sg" &&
+      data.aws_security_group.lambda_core.name == "BTSGSD-V2V-US-LAMBDA-core-sg" &&
       data.aws_security_group.lambda_core.vpc_id == "vpc-0bbbbbbbbbbbbbbbb"
     )
     error_message = "The function must use the given subnets, the extra security group and the core Lambda security group."

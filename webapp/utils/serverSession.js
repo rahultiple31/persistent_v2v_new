@@ -14,7 +14,7 @@ const POLL_MS = 5 * 60_000;
 // Ask before opening a connection when the window ends this soon.
 const RENEW_MARGIN_MS = 2 * 60_000;
 
-let session = null; // { expiresAt, validUntil, test }
+let session = null; // { expiresAt, validUntil }
 let pollTimer = null;
 let watchingVisibility = false;
 let onEnded = () => {};
@@ -40,13 +40,8 @@ export async function checkSession() {
     return "unknown";
   }
   const body = await response.json();
-  session = { expiresAt: body.expiresAt, validUntil: body.validUntil ?? body.expiresAt, test: body.test === true };
+  session = { expiresAt: body.expiresAt, validUntil: body.validUntil ?? body.expiresAt };
   return "signedIn";
-}
-
-/** After the test sign-in, whose answer already says until when it lasts. */
-export function setSession({ expiresAt, test }) {
-  session = { expiresAt, validUntil: expiresAt, test: test === true };
 }
 
 export function sessionExpiresAt() {

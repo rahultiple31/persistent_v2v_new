@@ -17,6 +17,8 @@ module "ssm" {
   stack_name    = var.stack_name
   ssm_hierarchy = var.ssm_hierarchy
   ai_region     = var.ai_region
+
+  force_backup_translation = var.force_backup_translation
 }
 
 # ── ECR repository ────────────────────────────────────────────────────────────
@@ -63,9 +65,8 @@ module "networking" {
   endpoint_extra_cidrs = var.endpoint_extra_cidrs
   listener_port        = local.listener_port
 
-  # bff and the test sign-in read their secrets at runtime through a Secrets
-  # Manager endpoint.
-  secretsmanager_endpoint = (local.bff || local.test_sign_in) && var.secretsmanager_endpoint
+  # bff reads its secrets at runtime through a Secrets Manager endpoint.
+  secretsmanager_endpoint = local.bff && var.secretsmanager_endpoint
 }
 
 # ── Sign-in settings check ────────────────────────────────────────────────────

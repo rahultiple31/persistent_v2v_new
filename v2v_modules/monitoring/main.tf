@@ -11,13 +11,72 @@ terraform {
     }
   }
 }
-
+data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
 # --------------------------------------------------------------------------
 # Notification topic
 # --------------------------------------------------------------------------
 resource "aws_sns_topic" "alerts" {
-  name = var.topic_name
-  tags = merge(var.tags, { Name = var.topic_name })
+  name              = var.topic_name
+  kms_master_key_id = aws_kms_key.sns_alerts.arn
+  tags              = merge(var.tags, { Name = var.topic_name })
+}
+
+resource "aws_kms_key" "sns_alerts" {
+  description             = "CMK for SNS topic encryption - ${var.topic_name}"
+  deletion_window_in_days = 30
+  enable_key_rotation     = true
+  policy                  = data.aws_iam_policy_document.sns_kms.json
+
+  tags = merge(var.tags, {
+    Name = "${var.topic_name}-kms"
+  })
+}
+
+resource "aws_kms_alias" "sns_alerts" {
+  name          = "alias/${var.topic_name}-kms"
+  target_key_id = aws_kms_key.sns_alerts.key_id
+}
+
+data "aws_iam_policy_document" "sns_kms" {
+
+  statement {
+    sid    = "EnableRootPermissions"
+    effect = "Allow"
+
+    principals {
+      type = "AWS"
+      identifiers = [
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
+      ]
+    }
+
+    actions   = ["kms:*"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "AllowSNSForAlertsTopic"
+    effect = "Allow"
+
+    principals {
+      type        = "Service"
+      identifiers = ["sns.amazonaws.com"]
+    }
+
+    actions = [
+      "kms:GenerateDataKey",
+      "kms:Decrypt"
+    ]
+
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
 }
 
 # Email subscriptions stay "pending confirmation" until each recipient clicks

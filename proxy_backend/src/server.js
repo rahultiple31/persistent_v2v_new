@@ -46,16 +46,12 @@ export const CLOSE_CODES = Object.freeze({
 const WS_PATH = "/ws";
 const FALLBACK_PATH = "/api/fallback";
 const TRANSLATION_MODE_PATH = "/api/translation-mode";
-const TEST_SIGN_IN_PATH = "/api/test-sign-in";
 const VOICEMAIL_PATH = "/api/voicemail";
 const HEALTH_PATH = "/healthz";
 const API_PREFIX = "/api/";
 const MAX_WS_PAYLOAD_BYTES = 256 * 1024;
 const MAX_FRAMES_WHILE_AUTHENTICATING = 256;
 const MAX_FALLBACK_BODY_BYTES = 16 * 1024;
-const MAX_TEST_SIGN_IN_BODY_BYTES = 1024;
-const TEST_SIGN_IN_ATTEMPTS_PER_MINUTE = 10;
-const TEST_NAME = /^[A-Za-z0-9 ._-]{1,40}$/;
 const CLOSE_HANDSHAKE_TIMEOUT_MS = 5_000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -345,8 +341,6 @@ function readBody(req, limit) {
  * @param {object} deps.logger   - from createLogger()
  * @param {{current(): {forceBackup: boolean}}} [deps.translationMode] - fix 6: the forceBackupTranslation
  *   switch (services/translationMode.js). Without it the switch is off.
- * @param {object} [deps.testSignIn] - the temporary test sign-in (services/testSignIn.js). Without it
- *   /api/test-sign-in does not exist.
  * @param {object} [deps.sessionAuth] - AUTH_MODE=bff (sessionAuth.js): /auth/*, the redirect back from the
  *   identity provider, and the session cookie in place of `verifier` for /ws and /api.
  * @param {{key: string, cert: string}} [deps.tls] - SERVER_TLS=self-signed (selfSignedCert.js): serve HTTPS.
@@ -360,7 +354,6 @@ export function createProxyServer({
   clients,
   logger,
   translationMode = null,
-  testSignIn = null,
   sessionAuth = null,
   tls = null,
   prompts = createPromptStore({ logger }),
@@ -370,7 +363,6 @@ export function createProxyServer({
     maxPerUser: config.limits.maxConnectionsPerUser,
   });
   const fallbackLimiter = new RateLimiter({ perMinute: config.limits.fallbackRequestsPerMinute });
-  const testSignInLimiter = new RateLimiter({ perMinute: TEST_SIGN_IN_ATTEMPTS_PER_MINUTE });
   const voicemailLimiter = new RateLimiter({ perMinute: config.limits.voicemailRequestsPerMinute });
   const connections = new Set();
   const connectionDeps = { config, verifier, clients, logger, limiter, prompts };
@@ -477,49 +469,6 @@ export function createProxyServer({
     else logger.warn("voicemail recording failed", { ...fields, error: result.error, ...errorFields(result.cause) });
   }
 
-  // The temporary test sign-in: GET says whether it is on (the webapp then shows the password form), POST
-  // exchanges the test password for an access token (AUTH_MODE=bff: for a session cookie).
-  async function handleTestSignIn(req, res) {
-    if (req.method === "GET") return sendJson(res, 200, { enabled: testSignIn.on });
-    // A forged sign-in from another site would sign the browser in as a tester (login CSRF).
-    if (sessionAuth && !sessionAuth.hasRequestHeader(req)) return sendJson(res, 403, { error: "requestHeaderMissing" });
-    // The load balancer appends the address it received the request from as the last entry.
-    const client = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",").at(-1).trim();
-    if (!testSignInLimiter.tryTake(client)) return sendJson(res, 429, { error: "rateLimited" }, { "Retry-After": "60" });
-    if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) return sendJson(res, 415, { error: "unsupportedMediaType" });
-    let body;
-    try {
-      body = JSON.parse(await readBody(req, MAX_TEST_SIGN_IN_BODY_BYTES));
-    } catch (err) {
-      return err instanceof BodyTooLargeError ? sendJson(res, 413, { error: "bodyTooLarge" }) : sendJson(res, 400, { error: "invalidJson" });
-    }
-    const name = typeof body?.name === "string" && body.name.trim() ? body.name.trim() : "tester";
-    if (!TEST_NAME.test(name)) return sendJson(res, 400, { error: "invalidName" });
-    if (!testSignIn.on) return sendJson(res, 404, { error: "testSignInOff" });
-    if (sessionAuth) {
-      if (!testSignIn.check(body?.password)) {
-        logger.warn("test sign-in rejected", { name, client });
-        return sendJson(res, 401, { error: "wrongPassword" });
-      }
-      let started;
-      try {
-        started = sessionAuth.testSession(name);
-      } catch (err) {
-        logger.error("test sign-in could not start a session", errorFields(err));
-        return sendJson(res, 503, { error: "sessionUnavailable" });
-      }
-      logger.info("test sign-in", { name, client });
-      return sendJson(res, 200, { signedIn: true, test: true, expiresAt: started.expiresAt }, { "Set-Cookie": started.cookie });
-    }
-    const session = testSignIn.signIn({ password: body?.password, name });
-    if (!session) {
-      logger.warn("test sign-in rejected", { name, client });
-      return sendJson(res, 401, { error: "wrongPassword" });
-    }
-    logger.info("test sign-in", { name, client });
-    return sendJson(res, 200, session);
-  }
-
   async function handleHttp(req, res) {
     const url = new URL(req.url, "http://localhost");
     const { pathname } = url;
@@ -538,10 +487,6 @@ export function createProxyServer({
     if (pathname === VOICEMAIL_PATH) {
       if (req.method !== "GET") return sendJson(res, 405, { error: "methodNotAllowed" }, { Allow: "GET" });
       return handleVoicemail(req, res, url);
-    }
-    if (pathname === TEST_SIGN_IN_PATH && testSignIn) {
-      if (req.method !== "GET" && req.method !== "POST") return sendJson(res, 405, { error: "methodNotAllowed" }, { Allow: "GET, POST" });
-      return handleTestSignIn(req, res);
     }
     if (sessionAuth && (await sessionAuth.handle(req, res, url))) return;
     if (site && pathname !== WS_PATH && !pathname.startsWith(API_PREFIX)) return site.handle(req, res, pathname);
@@ -594,7 +539,6 @@ export function createProxyServer({
   const heartbeat = setInterval(() => {
     for (const conn of connections) conn.heartbeat();
     fallbackLimiter.prune();
-    testSignInLimiter.prune();
     voicemailLimiter.prune();
   }, config.timeouts.heartbeatMs);
   heartbeat.unref();

@@ -16,3 +16,10 @@ variable "ai_region" {
   description = "Region the proxy uses for Nova Sonic, Transcribe, Translate and Polly."
   type        = string
 }
+
+variable "force_backup_translation" {
+  description = "true = every V2V call uses Transcribe + Translate + Polly instead of Nova Sonic."
+  type        = bool
+  default     = false
+  nullable    = false
+}

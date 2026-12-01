@@ -21,7 +21,7 @@ resource "awscc_connect_view" "customer_information" {
 
     Body = [
       {
-        _id = "CustomerInformationHeader"
+        _id  = "CustomerInformationHeader"
         Type = "Header"
         Props = {
           variant = "h2"
@@ -29,7 +29,7 @@ resource "awscc_connect_view" "customer_information" {
         Content = ["Customer Information"]
       },
       {
-        _id = "CustomerInformationAttributes"
+        _id  = "CustomerInformationAttributes"
         Type = "AttributeSection"
         Props = {
           Heading = "Caller information"
@@ -53,7 +53,7 @@ resource "awscc_connect_view" "customer_information" {
         Content = []
       },
       {
-        _id = "CustomerInformationSummaryHeader"
+        _id  = "CustomerInformationSummaryHeader"
         Type = "Header"
         Props = {
           variant = "h3"
@@ -61,7 +61,7 @@ resource "awscc_connect_view" "customer_information" {
         Content = ["Call summary"]
       },
       {
-        _id = "CustomerInformationSummaryText"
+        _id  = "CustomerInformationSummaryText"
         Type = "TextBox"
         Props = {
           Variant = "p"
@@ -69,7 +69,7 @@ resource "awscc_connect_view" "customer_information" {
         Content = ["$.CallSummary"]
       },
       {
-        _id = "CloseCustomerInformation"
+        _id  = "CloseCustomerInformation"
         Type = "Button"
         Props = {
           Variant = "primary"

@@ -39,7 +39,7 @@ variable "listener_port" {
 }
 
 variable "secretsmanager_endpoint" {
-  description = "true: also create a Secrets Manager interface endpoint (server-side sign-in, test sign-in password). Only one per VPC is allowed with private DNS."
+  description = "true: also create a Secrets Manager interface endpoint (server-side sign-in). Only one per VPC is allowed with private DNS."
   type        = bool
   default     = false
 }

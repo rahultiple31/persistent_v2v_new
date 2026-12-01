@@ -33,7 +33,7 @@ resource "aws_connect_contact_flow" "this" {
         for view_arn in [
           var.customer_details_view_arn,
           var.customer_information_view_arn
-        ] : (
+          ] : (
           startswith(
             view_arn,
             "${var.connect_instance_arn}/view/"

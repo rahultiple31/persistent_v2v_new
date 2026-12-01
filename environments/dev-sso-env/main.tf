@@ -1,16 +1,7 @@
-locals {
-  lambda_vpc_id = "vpc-0f2abb3d6596a0487" # abv-vpc-accas-dev-vpc
-}
-
 module "lambda_internet_security_group" {
   source = "../../modules-dev-sso/lambda_internet_security_group"
 
-  vpc_id = local.lambda_vpc_id
-}
-
-data "aws_security_group" "snow_lambda_core" {
-  name   = "BTSGSD-DEV-US-LAMBDA-core-sg"
-  vpc_id = local.lambda_vpc_id
+  vpc_id = "vpc-0f2abb3d6596a0487" # abv-vpc-accas-dev-vpc
 }
 
 module "snow_lambda_vpc_access_policy" {
@@ -31,7 +22,7 @@ module "snow_lambda_vpc" {
   ]
 
   security_group_ids = [
-    data.aws_security_group.snow_lambda_core.id,
+    "sg-0fccfbcc931558d50", # BTSGSD-V2V-US-LAMBDA-core-sg
     module.lambda_internet_security_group.security_group_id,
   ]
 
@@ -53,28 +44,6 @@ module "lex_fr_ca" {
   assistant_arn = "arn:aws:wisdom:us-east-1:518902362956:assistant/bc274e3f-380d-45e7-968f-2d19f92acd74"
 
   delete_intents = ["voicemail", "virtualQueue", "repeat"]
-}
-
-resource "terraform_data" "lex_it_support_hi_in_cleanup" {
-  triggers_replace = {
-    configuration = jsonencode({
-      account_id = "518902362956"
-      region     = "us-east-1"
-      bot_id     = "RCKELE93XH"
-      bot_name   = "btsgsd-IT-Support_Agent-dev"
-      locale_id  = "hi_IN"
-    })
-    script_hash = filesha256("${path.module}/../../modules-dev-sso/lex_bot_version/delete_draft_locale.py")
-  }
-
-  provisioner "local-exec" {
-    interpreter = ["python"]
-    command     = abspath("${path.module}/../../modules-dev-sso/lex_bot_version/delete_draft_locale.py")
-
-    environment = {
-      LEX_CONFIGURATION = self.triggers_replace.configuration
-    }
-  }
 }
 
 module "lex_it_support_queue_fr_ca" {
@@ -105,7 +74,6 @@ module "lex_yes_no_fr_ca" {
       dialog_enabled     = true
       fulfillment_active = true
     }
-    configure_fallback_intent = true
 
     intents = {
       repeat = [
@@ -155,4 +123,14 @@ module "lex_yes_no_fr_ca" {
       dtmf = ["1", "2"]
     }
   }
+}
+
+
+
+module "agentcoregateway" {
+  source = "../../modules-dev-sso/agentcoregateway"
+
+  gateway_id             = "gateway-quick-start-9dc760"
+  existing_target_id     = "target-quick-start-fbs3nm"
+  interaction_lambda_arn = "arn:aws:lambda:us-east-1:518902362956:function:ServiceNow_Interaction_btsgsd-dev"
 }
