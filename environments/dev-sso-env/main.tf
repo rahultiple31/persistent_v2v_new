@@ -8,9 +8,11 @@ module "lambda_internet_security_group" {
   vpc_id = local.lambda_vpc_id
 }
 
-data "aws_security_group" "snow_lambda_core" {
-  name   = "BTSGSD-DEV-US-LAMBDA-core-sg"
-  vpc_id = local.lambda_vpc_id
+module "lambda_core_security_group" {
+  source = "../../modules-dev-sso/lambda_core_security_group"
+
+  vpc_id                     = local.lambda_vpc_id
+  endpoint_security_group_id = "sg-0211fa089e7f1a5de"
 }
 
 module "snow_lambda_vpc_access_policy" {
@@ -31,13 +33,14 @@ module "snow_lambda_vpc" {
   ]
 
   security_group_ids = [
-    data.aws_security_group.snow_lambda_core.id,
+    module.lambda_core_security_group.security_group_id,
     module.lambda_internet_security_group.security_group_id,
   ]
 
   ipv6_allowed_for_dual_stack = false
 
   depends_on = [
+    module.lambda_core_security_group,
     module.lambda_internet_security_group,
     module.snow_lambda_vpc_access_policy,
   ]

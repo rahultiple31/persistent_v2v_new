@@ -69,19 +69,22 @@ encryption. Existing choices and backend keys are retained. The AI-agent choice
 also includes the shared Connect migration targets, which can add dependencies
 to its plan.
 
-For staged Lambda networking deployment, select `lambda_security_groups` first
-to create the two security groups and their rules, then select
-`lambda_endpoint_associations` to add `BTSGSD-V2V-US-LAMBDA-endpoint-sg` to the
-five existing interface endpoints. Both choices target only their respective
-module in the existing Connect state and omit the extra moved-flow targets.
-The endpoint associations retain the existing security groups. Run Plan and
-Apply separately for each choice before deploying the Lambda attachments.
+In Dev SSO, select `lambda_core_security_group` to create
+`BTSGSD-DEV-US-LAMBDA-core-sg` with three HTTPS egress rules. Its interface
+endpoint destination is the existing group `sg-0211fa089e7f1a5de`. Select
+`lambda_internet_security_group` for the separate Lambda internet group.
 
-For the security group name change, run `lambda_security_groups` in the V2V
-pipeline and `lambda_internet_security_group` in the Dev SSO pipeline before
-redeploying the Lambda attachments, including `lambda_vpc_config` in Dev SSO.
-The group creation runs remove the previous groups and their rules from
-Terraform state and retain those resources in AWS during the cutover.
+After the core group exists, the V2V `lambda_security_groups` choice configures
+its HTTPS ingress on `BTSGSD-V2V-US-LAMBDA-endpoint-sg`.
+`lambda_endpoint_associations` adds that endpoint group to the five
+interface endpoints. Deploy the Lambda attachments after the endpoint access
+is ready, including `lambda_vpc_config` in Dev SSO.
+
+If the core group already exists, import the group and its three egress rules
+under `module.lambda_core_security_group` before applying the Dev SSO group
+choice. If the V2V Connect state manages those resources, first apply V2V
+`lambda_security_groups` to release them from that state while retaining them
+in AWS. The resource names for the group and rules are the same in both modules.
 
 `connect` still requires the VMX3 queue, beep-prompt, and timestamper Lambda
 ARN variables. An individual Lambda choice does not require those unrelated

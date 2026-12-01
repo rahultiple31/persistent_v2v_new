@@ -9,6 +9,7 @@ parameters:
     default: lambda_vpc_config
     values:
       - iam_role_policy_attachment
+      - lambda_core_security_group
       - lambda_internet_security_group
       - lambda_vpc_config
       - lex_customer_queue_locale
@@ -37,6 +38,8 @@ variables:
   planArtifactName: 'terraform-plan-dev-sso-env-${{ parameters.targetModule }}'
   ${{ if eq(parameters.targetModule, 'iam_role_policy_attachment') }}:
     terraformTarget: 'module.snow_lambda_vpc_access_policy'
+  ${{ if eq(parameters.targetModule, 'lambda_core_security_group') }}:
+    terraformTarget: 'module.lambda_core_security_group'
   ${{ if eq(parameters.targetModule, 'lambda_internet_security_group') }}:
     terraformTarget: 'module.lambda_internet_security_group'
   ${{ if eq(parameters.targetModule, 'lambda_vpc_config') }}:
@@ -100,7 +103,9 @@ stages:
                 all(.resource_changes[]?;
                   if $target == "terraform_data.lex_it_support_hi_in_cleanup" then
                     .address == $target
-                  elif .address == "data.aws_security_group.snow_lambda_core" then
+                  elif $target == "module.lambda_core_security_group" then
+                    .address | startswith("module.lambda_core_security_group.")
+                  elif (.address | startswith("module.lambda_core_security_group.")) then
                     $target == "module.snow_lambda_vpc"
                   else
                     .address | test("^module\\.(snow_lambda_vpc_access_policy|lambda_internet_security_group|snow_lambda_vpc|lex_it_support_queue_fr_ca|lex_fr_ca|lex_yes_no_fr_ca|agentcoregateway)\\.")

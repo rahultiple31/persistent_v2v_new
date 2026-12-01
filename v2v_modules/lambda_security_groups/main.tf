@@ -9,20 +9,16 @@ resource "aws_security_group" "endpoint" {
   })
 }
 
-resource "aws_security_group" "dev_core" {
-  name        = "BTSGSD-DEV-US-LAMBDA-core-sg"
-  description = "Connect Lambdas - AWS services only"
-  vpc_id      = var.vpc_id
-
-  tags = merge(var.common_tags, {
-    Name = "BTSGSD-DEV-US-LAMBDA-core-sg"
-  })
+# The Dev SSO state manages the core group and its outbound rules.
+data "aws_security_group" "dev_core" {
+  name   = "BTSGSD-DEV-US-LAMBDA-core-sg"
+  vpc_id = var.vpc_id
 }
 
 # Endpoint inbound: HTTPS from the Lambda core group.
 resource "aws_vpc_security_group_ingress_rule" "endpoint_from_dev_core" {
   security_group_id            = aws_security_group.endpoint.id
-  referenced_security_group_id = aws_security_group.dev_core.id
+  referenced_security_group_id = data.aws_security_group.dev_core.id
   description                  = "HTTPS from Connect Lambdas"
   ip_protocol                  = "tcp"
   from_port                    = 443
@@ -31,44 +27,38 @@ resource "aws_vpc_security_group_ingress_rule" "endpoint_from_dev_core" {
   tags = var.common_tags
 }
 
-# Core outbound rule 1: HTTPS to interface endpoints.
-resource "aws_vpc_security_group_egress_rule" "dev_core_to_endpoints" {
-  security_group_id            = aws_security_group.dev_core.id
-  referenced_security_group_id = aws_security_group.endpoint.id
-  description                  = "HTTPS to AWS interface endpoints"
-  ip_protocol                  = "tcp"
-  from_port                    = 443
-  to_port                      = 443
+# Release the core group and rules from V2V state for adoption by Dev SSO.
+removed {
+  from = aws_security_group.dev_core
 
-  tags = var.common_tags
+  lifecycle {
+    destroy = false
+  }
 }
 
-# Core outbound rule 2: HTTPS to the S3 managed prefix list.
-resource "aws_vpc_security_group_egress_rule" "dev_core_to_s3" {
-  security_group_id = aws_security_group.dev_core.id
-  prefix_list_id    = "pl-63a5400a"
-  description       = "HTTPS to Amazon S3"
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
+removed {
+  from = aws_vpc_security_group_egress_rule.dev_core_to_endpoints
 
-  tags = var.common_tags
+  lifecycle {
+    destroy = false
+  }
 }
 
-# Core outbound rule 3: HTTPS to the DynamoDB managed prefix list.
-resource "aws_vpc_security_group_egress_rule" "dev_core_to_dynamodb" {
-  security_group_id = aws_security_group.dev_core.id
-  prefix_list_id    = "pl-02cd2c6b"
-  description       = "HTTPS to Amazon DynamoDB"
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
+removed {
+  from = aws_vpc_security_group_egress_rule.dev_core_to_dynamodb
 
-  tags = var.common_tags
+  lifecycle {
+    destroy = false
+  }
 }
 
-# No core ingress rules or endpoint egress rules.
-# No inline rules or allow-all egress rules.
+removed {
+  from = aws_vpc_security_group_egress_rule.dev_core_to_s3
+
+  lifecycle {
+    destroy = false
+  }
+}
 
 # Keep the previous group and its rules available while its consumers move.
 
