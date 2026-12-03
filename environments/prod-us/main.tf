@@ -5,13 +5,13 @@ locals {
     ManagedBy   = "Terraform"
     Platform    = "Amazon Connect"
     Application = var.app_name
-    Network     = "No Custom VPC"
+    Network     = "Production VPC"
   })
 }
 
 module "connect_us_east_1" {
   count  = 1
-  source = "../../modules-prod/connect"
+  source = "../../modules-prod/connect-us"
 
   providers = {
     aws = aws.us_east_1
@@ -29,16 +29,4 @@ module "connect_us_east_1" {
   admin_user_last_name  = var.connect_admin_last_name
   admin_user_username   = var.connect_admin_username
   admin_user_email      = var.connect_admin_email
-
-  customer_queue_flow_content = file(
-    "${path.module}/metadata/contact-flows/abbvie-us-sd-transfer-to-agent-customer-queue-flow.json"
-  )
-
-  outbound_whisper_flow_content = file(
-    "${path.module}/metadata/contact-flows/abbvie-us-sd-outbound-whisper-flow.json"
-  )
-
-  agent_transfer_flow_content = file(
-    "${path.module}/metadata/contact-flows/abbvie-us-sd-agent-to-agent-transfer-flow.json"
-  )
 }
