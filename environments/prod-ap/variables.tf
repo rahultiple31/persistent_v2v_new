@@ -4,17 +4,6 @@ variable "aws_region" {
   default     = "ap-southeast-1"
 }
 
-variable "prod_ap_account_id" {
-  description = "AWS account ID for the prod-ap deployment."
-  type        = string
-  nullable    = false
-
-  validation {
-    condition     = can(regex("^[0-9]{12}$", var.prod_ap_account_id))
-    error_message = "Provide the 12-digit prod-ap AWS account ID."
-  }
-}
-
 variable "environment" {
   description = "Deployment environment name."
   type        = string

@@ -44,7 +44,9 @@ allowed_cidrs = [
   "10.75.70.0/24",
   "10.16.25.0/24",
   "10.213.198.0/24",
-  "10.191.129.0/24"
+  "10.191.129.0/24",
+  "10.74.3.84/32",
+  "10.74.2.88/32"
 ]
 
 # Other VPC CIDR ranges that also call the AWS AI services via the VPC endpoints

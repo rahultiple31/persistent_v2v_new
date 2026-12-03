@@ -23,7 +23,7 @@
     "@aws-sdk/client-translate": "3.1141.0",
     "@smithy/node-http-handler": "4.12.1",
     "aws-jwt-verify": "5.2.1",
-    "ws": "8.22.0"
+    "ws": "8.23.1"
   },
   "overrides": {
     "@aws-sdk/checksums": "3.1001.1",

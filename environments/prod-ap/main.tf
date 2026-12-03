@@ -11,7 +11,7 @@ locals {
 
 module "connect_ap_southeast_1" {
   count  = 1
-  source = "../../modules-prod/connect-ap"
+  source = "../../modules-prod/connect"
 
   providers = {
     aws = aws.ap_southeast_1
