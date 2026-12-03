@@ -160,12 +160,15 @@ module "lex_yes_no_fr_ca" {
   }
 }
 
-
-
 module "agentcoregateway" {
   source = "../../modules-dev-sso/agentcoregateway"
 
-  gateway_id             = "gateway-quick-start-9dc760"
-  existing_target_id     = "target-quick-start-fbs3nm"
-  interaction_lambda_arn = "arn:aws:lambda:us-east-1:518902362956:function:ServiceNow_Interaction_btsgsd-dev"
+  gateway_id              = "gateway-quick-start-9dc760-ltaki3zmz2"
+  existing_target_id      = "X48PVNPBKV"
+  existing_target_name    = "target-quick-start-fbs3nm"
+  existing_lambda_arn     = "arn:aws:lambda:us-east-1:518902362956:function:SNOW_Abbvie"
+  interaction_target_name = "target-quick-start-47bydo"
+  interaction_lambda_arn  = "arn:aws:lambda:us-east-1:518902362956:function:ServiceNow_Interaction_btsgsd-dev"
+  gateway_role_name       = "AmazonBedrockAgentCoreGatewayDefaultServiceRol"
 }
+

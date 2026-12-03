@@ -67,10 +67,10 @@ csp_enforced    = false
 #   connect_instance_arn = "arn:aws:connect:us-east-1:518902362956:instance/0cc3e955-8cdd-4a82-b6fe-7593e1674ffa"
 #   connect_instance_url = "https://abbvie-sd-contactcenter-dev-us.my.connect.aws"
 #   connect_login_url    = ""
-connect_instance_arn = "arn:aws:connect:us-east-1:518902362956:instance/bcc989e5-cd9d-494f-9cd4-434f39ccc90e"
-connect_instance_url = "https://btsgsd-dev-v2v-poc-us-east-1.my.connect.aws"
+connect_instance_arn = "arn:aws:connect:us-east-1:518902362956:instance/c227a737-3e4f-4c64-8397-2d37e318801d"
+connect_instance_url = "https://btsgsd-dev-us-east-1.my.connect.aws"
 connect_region       = "us-east-1"
-connect_login_url    = "https://d-9067f5545f.awsapps.com/start/#/saml/default/btsgsd-dev-idp-v2v-poc-us-east-1/ins-72232d99753b87d8"
+connect_login_url    = "https://d-9067f5545f.awsapps.com/start/#/saml/default/btsgsd-dev-amazon-connect/ins-7223c97265e9ba49"
 
 # ── OIDC / Identity Provider ──────────────────────────────────────────────────
 # PingFederate dev. It is a confidential client (it needs a client secret), so

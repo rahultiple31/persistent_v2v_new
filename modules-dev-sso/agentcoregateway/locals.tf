@@ -1,6 +1,6 @@
 locals {
-  # Extract region automatically from the Lambda ARN (e.g., "us-east-1")
   aws_region = split(":", var.interaction_lambda_arn)[3]
+
 
   existing_target_schema = [
     {
