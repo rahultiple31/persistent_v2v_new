@@ -1,8 +1,6 @@
-# Each run selects one environment folder and its infrastructure module.
-# US uses prod-us; EU uses prod-eu; APAC uses prod-ap.
-# Terraform plans the complete selected regional configuration.
-# Existing regional backend keys are preserved.
-# Migrate any resources from the former shared "all" state before applying.
+# All choices in a region use its existing Terraform state.
+# Module plans include the selected module's dependencies.
+# Migrate any resources still in the former shared all state before applying.
 name: BTSGSD-Prod-Infrastructure
 trigger: none
 
@@ -19,11 +17,50 @@ parameters:
       - prod-ap
 
   - name: targetModule
-    displayName: Target module
+    displayName: Terraform module
     type: string
-    default: connect
+    default: all
     values:
+      - all
       - connect
+      - abbvie_views
+      - agent_to_agent_transfer_flow
+      - agentcore_gateway
+      - aiagent_survey_flow
+      - btsgsd-Main-IB-Flow
+      - BTSGSD-PROD-US-Nextthink_Handoff
+      - BTSGSD-PROD-US-ServiceNow_Interaction
+      - BTSGSD-PROD-US-SNOW
+      - BTSGSD-PROD-US-UpdateSessionAttributes
+      - btsgsd_support_agent
+      - btsgsd_support_agent_tools_access
+      - connect_Integrations
+      - connect_queue
+      - connect_resources
+      - connect_us_east_1
+      - connect_views
+      - conversion_of_queue_metrics
+      - customer_queue_flow
+      - external_vms
+      - iam-ctr
+      - lambda-connect-daily-ctr-consolidation
+      - lambda-connect-daily-ctr-export
+      - lambda-ctr-survey
+      - lex_bot
+      - lex_customer_queue_flow_bot
+      - lex_queueflow_callback
+      - lex_yesno
+      - lex_yesno_bot
+      - monitoring
+      - outbound_whisper_flow
+      - s3_v2v
+      - silence_guard-prod
+      - ssm_v2v
+      - support_agent_tools
+      - v2v_connect_data_tables
+      - v2v_foundation
+      - views_lambda
+      - voicemail
 
   - name: terraformAction
     displayName: Terraform action
@@ -36,16 +73,18 @@ parameters:
 variables:
   terraformVersion: '1.10.0'
   workingDirectory: 'environments/${{ parameters.targetEnvironment }}'
-  moduleDirectory: 'modules-prod/${{ parameters.targetModule }}'
   ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
     awsRegion: 'us-east-1'
-    backendKey: 'terraform-state/prod/us-east-1/${{ parameters.targetModule }}/terraform.tfstate'
+    moduleDirectory: 'modules-prod'
+    backendKey: 'terraform-state/prod/us-east-1/connect/terraform.tfstate'
   ${{ elseif eq(parameters.targetEnvironment, 'prod-eu') }}:
     awsRegion: 'eu-central-1'
-    backendKey: 'terraform-state/prod/eu-central-1/${{ parameters.targetModule }}/terraform.tfstate'
+    moduleDirectory: 'modules-prod/connect'
+    backendKey: 'terraform-state/prod/eu-central-1/connect/terraform.tfstate'
   ${{ elseif eq(parameters.targetEnvironment, 'prod-ap') }}:
     awsRegion: 'ap-southeast-1'
-    backendKey: 'terraform-state/prod/ap-southeast-1/${{ parameters.targetModule }}/terraform.tfstate'
+    moduleDirectory: 'modules-prod/connect'
+    backendKey: 'terraform-state/prod/ap-southeast-1/connect/terraform.tfstate'
   backendBucket: 'terraform-tfstate-production-1-bucket-10232'
   backendRegion: 'us-east-1'
   planArtifactName: 'terraform-plan-${{ parameters.targetEnvironment }}-${{ parameters.targetModule }}'
@@ -69,6 +108,41 @@ stages:
 
           - script: |
               set -euo pipefail
+
+              target_args=()
+              if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
+                case "$TARGET_MODULE" in
+                  all)
+                    ;;
+                  connect)
+                    target_args+=("-target=module.connect_us_east_1")
+                    ;;
+                  lex_bot)
+                    target_args+=(
+                      "-target=module.lex_bot"
+                      "-target=aws_lexv2models_bot_locale.retired_it_support_hi_in"
+                      "-target=terraform_data.lex_it_support_hi_in_cleanup"
+                    )
+                    ;;
+                  btsgsd_support_agent|support_agent_tools)
+                    target_args+=("-target=module.btsgsd_support_agent_tools_access")
+                    ;;
+                  v2v_foundation)
+                    target_args+=(
+                      "-target=module.v2v_foundation"
+                      "-target=aws_vpc_security_group_egress_rule.lambda_core_endpoints"
+                      "-target=aws_vpc_security_group_egress_rule.lambda_core_gateway"
+                      "-target=aws_vpc_security_group_egress_rule.lambda_internet_https"
+                    )
+                    ;;
+                  *)
+                    target_args+=("-target=module.$TARGET_MODULE")
+                    ;;
+                esac
+              elif [[ "$TARGET_MODULE" != all && "$TARGET_MODULE" != connect ]]; then
+                echo "$TARGET_MODULE is a prod-us module choice." >&2
+                exit 1
+              fi
 
               AWS_ROLE_ARN='$(AWS_PROD_OIDC_ROLE_ARN)'
 
@@ -110,13 +184,37 @@ stages:
               checkov -d . --framework terraform --soft-fail
               checkov -d "$(Build.SourcesDirectory)/$(moduleDirectory)" --framework terraform --soft-fail
 
-              terraform plan \
-                -input=false \
-                -out=tfplan
-
               PLAN_ARTIFACT_DIR="$(Build.ArtifactStagingDirectory)/terraform-plan"
               mkdir -p "$PLAN_ARTIFACT_DIR"
-              cp tfplan "$PLAN_ARTIFACT_DIR/"
+              input_args=()
+
+              if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
+                if [[ "${PROD_US_TF_INPUTS_S3_URI:-}" != s3://* ]]; then
+                  echo "Set PROD_US_TF_INPUTS_S3_URI to the production Terraform input prefix." >&2
+                  exit 1
+                fi
+
+                aws s3 sync "$PROD_US_TF_INPUTS_S3_URI" .prod-inputs/ --only-show-errors
+                test -s .prod-inputs/prod-us.tfvars.json
+                input_args+=("-var-file=.prod-inputs/prod-us.tfvars.json")
+                (cd .prod-inputs && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) \
+                  > "$PLAN_ARTIFACT_DIR/prod-us-inputs.sha256"
+              fi
+
+              terraform plan \
+                -input=false \
+                "${target_args[@]}" \
+                "${input_args[@]}" \
+                -out="$PLAN_ARTIFACT_DIR/tfplan"
+
+              if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
+                (
+                  cd "$BUILD_SOURCESDIRECTORY"
+                  find environments/prod-us/metadata modules-prod/lambda-connect-daily-ctr-consolidation \
+                    -type f -name '*.zip' -print0 |
+                    tar --null -czf "$PLAN_ARTIFACT_DIR/lambda-packages.tar.gz" -T -
+                )
+              fi
 
               if [ -f .terraform.lock.hcl ]; then
                 cp .terraform.lock.hcl "$PLAN_ARTIFACT_DIR/"
@@ -128,6 +226,10 @@ stages:
               SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
               AWS_REGION: $(awsRegion)
               TF_IN_AUTOMATION: 'true'
+              TARGET_ENVIRONMENT: ${{ parameters.targetEnvironment }}
+              TARGET_MODULE: ${{ parameters.targetModule }}
+              ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
+                PROD_US_TF_INPUTS_S3_URI: $(PROD_US_TF_INPUTS_S3_URI)
 
           - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
             displayName: Publish Plan
@@ -186,12 +288,26 @@ stages:
                     export AWS_WEB_IDENTITY_TOKEN_FILE
                     export AWS_ROLE_SESSION_NAME="azure-pipelines-${{ parameters.targetEnvironment }}-$(Build.BuildId)"
 
-                    if [ -f "$(Pipeline.Workspace)/$(planArtifactName)/.terraform.lock.hcl" ]; then
-                      cp "$(Pipeline.Workspace)/$(planArtifactName)/.terraform.lock.hcl" .
+                    PLAN_ARTIFACT_DIR="$(Pipeline.Workspace)/$(planArtifactName)"
+                    test -s "$PLAN_ARTIFACT_DIR/tfplan"
+                    cp "$PLAN_ARTIFACT_DIR/.terraform.lock.hcl" .
+
+                    if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
+                      if [[ "${PROD_US_TF_INPUTS_S3_URI:-}" != s3://* ]]; then
+                        echo "Set PROD_US_TF_INPUTS_S3_URI to the production Terraform input prefix." >&2
+                        exit 1
+                      fi
+
+                      aws s3 sync "$PROD_US_TF_INPUTS_S3_URI" .prod-inputs/ --only-show-errors
+                      (cd .prod-inputs && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) \
+                        | cmp - "$PLAN_ARTIFACT_DIR/prod-us-inputs.sha256"
+
+                      tar -xzf "$PLAN_ARTIFACT_DIR/lambda-packages.tar.gz" -C "$BUILD_SOURCESDIRECTORY"
                     fi
 
                     terraform init -reconfigure \
                       -input=false \
+                      -lockfile=readonly \
                       -backend-config="bucket=$(backendBucket)" \
                       -backend-config="key=$(backendKey)" \
                       -backend-config="region=$(backendRegion)" \
@@ -199,8 +315,7 @@ stages:
 
                     terraform apply \
                       -input=false \
-                      -auto-approve \
-                      "$(Pipeline.Workspace)/$(planArtifactName)/tfplan"
+                      "$PLAN_ARTIFACT_DIR/tfplan"
                   displayName: Terraform Apply
                   workingDirectory: $(workingDirectory)
                   env:
@@ -208,3 +323,6 @@ stages:
                     SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
                     AWS_REGION: $(awsRegion)
                     TF_IN_AUTOMATION: 'true'
+                    TARGET_ENVIRONMENT: ${{ parameters.targetEnvironment }}
+                    ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
+                      PROD_US_TF_INPUTS_S3_URI: $(PROD_US_TF_INPUTS_S3_URI)
