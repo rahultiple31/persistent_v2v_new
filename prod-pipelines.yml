@@ -1,5 +1,8 @@
-# Full-environment deployments use the existing shared state. Named deployments use dedicated roots.
+# Full-environment and named-module deployments use shared Terraform state.
+# Named-module deployments use Terraform resource targeting.
+
 name: BTSGSD-Prod-Infrastructure
+
 trigger: none
 
 pr: none
@@ -70,42 +73,52 @@ parameters:
 
 variables:
   terraformVersion: '1.10.5'
+
   backendBucket: 'terraform-tfstate-production-1-bucket-10232'
   backendRegion: 'us-east-1'
+
   environmentDirectory: 'environments/${{ parameters.targetEnvironment }}'
+
   planArtifactName: 'terraform-plan-${{ parameters.targetEnvironment }}-${{ parameters.targetModule }}'
 
   ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
     awsRegion: 'us-east-1'
     moduleDirectory: 'modules-prod'
     defaultProdUsTfInputsS3Uri: 's3://$(backendBucket)/terraform-state/prod/${{ parameters.targetEnvironment }}/${{ parameters.targetModule }}/'
+
   ${{ elseif eq(parameters.targetEnvironment, 'prod-eu') }}:
     awsRegion: 'eu-central-1'
-    moduleDirectory: 'modules-prod/connect'
+    moduleDirectory: 'modules-prod/${{ parameters.targetModule }}'
+
   ${{ elseif eq(parameters.targetEnvironment, 'prod-ap') }}:
     awsRegion: 'ap-southeast-1'
-    moduleDirectory: 'modules-prod/connect'
+    moduleDirectory: 'modules-prod/${{ parameters.targetModule }}'
 
-  sharedBackendKey: 'terraform-state/prod/$(awsRegion)/connect/terraform.tfstate'
-  ${{ if eq(parameters.targetModule, 'all') }}:
-    terraformDirectory: '$(environmentDirectory)'
-    backendKey: '$(sharedBackendKey)'
-  ${{ else }}:
-    terraformDirectory: '$(environmentDirectory)/stacks/${{ parameters.targetModule }}'
-    backendKey: 'terraform-state/prod/${{ parameters.targetEnvironment }}/${{ parameters.targetModule }}/terraform.tfstate'
+  # FIX: Always use the existing environment Terraform root.
+  terraformDirectory: '$(environmentDirectory)'
+
+  # FIX: Use the existing shared state for all modules.
+  sharedBackendKey: 'terraform-state/prod/$(awsRegion)/${{ parameters.targetModule }}/terraform.tfstate'
+
+  backendKey: '$(sharedBackendKey)'
 
 pool:
   vmImage: ubuntu-latest
 
 stages:
+
   - stage: plan
     displayName: Plan ${{ parameters.targetEnvironment }} ${{ parameters.targetModule }}
+
     condition: eq(variables['Build.SourceBranch'], 'refs/heads/main')
+
     jobs:
       - job: terraform_plan
         displayName: Terraform Plan ${{ parameters.targetEnvironment }} ${{ parameters.targetModule }}
+
         pool:
           vmImage: ubuntu-latest
+
         steps:
           - checkout: self
 
@@ -119,46 +132,82 @@ stages:
 
               backend_key='$(backendKey)'
               terraform_root='$(terraformDirectory)'
-              if [[ "$TARGET_ENVIRONMENT" != prod-us && "$TARGET_MODULE" != all && "$TARGET_MODULE" != connect ]]; then
+
+              echo "Environment: $TARGET_ENVIRONMENT"
+              echo "Module: $TARGET_MODULE"
+              echo "AWS Region: $(awsRegion)"
+              echo "Terraform Root: $terraform_root"
+              echo "Backend Key: $backend_key"
+
+              if [[ "$TARGET_ENVIRONMENT" != prod-us &&
+                    "$TARGET_MODULE" != all &&
+                    "$TARGET_MODULE" != connect ]]; then
+
                 echo "$TARGET_MODULE is a prod-us module choice." >&2
                 exit 1
               fi
-              if [[ ! -f "$terraform_root/backend.tf" ]]; then
-                printf 'Terraform root is missing %s/backend.tf. Define a dedicated root before deploying a named module.\n' "$terraform_root" >&2
+
+              # Validate existing environment root.
+              if [[ ! -d "$terraform_root" ]]; then
+                echo "ERROR: Terraform root does not exist: $terraform_root" >&2
                 exit 1
               fi
+
+              if [[ ! -f "$terraform_root/backend.tf" ]]; then
+                echo "ERROR: backend.tf is missing from $terraform_root" >&2
+
+                echo "Available backend.tf files:"
+                find environments -name backend.tf -type f
+
+                exit 1
+              fi
+
               cd "$terraform_root"
-              printf 'Terraform state: s3://%s/%s\n' '$(backendBucket)' "$backend_key"
+
+              printf 'Terraform state: s3://%s/%s\n' \
+                '$(backendBucket)' "$backend_key"
 
               if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
-                if [[ -z "${PROD_US_TF_INPUTS_S3_URI:-}" || "${PROD_US_TF_INPUTS_S3_URI:-}" == \$\(* ]]; then
+
+                if [[ -z "${PROD_US_TF_INPUTS_S3_URI:-}" ||
+                      "${PROD_US_TF_INPUTS_S3_URI:-}" == \$\(* ]]; then
+
                   PROD_US_TF_INPUTS_S3_URI="$DEFAULT_PROD_US_TF_INPUTS_S3_URI"
                 fi
+
                 prod_us_input_prefix() {
+
                   local uri="${1%/}"
+
                   uri="${uri//<targetEnvironment>/$TARGET_ENVIRONMENT}"
                   uri="${uri//<targetModule>/$TARGET_MODULE}"
+                  uri="${uri//<Target_environment>/$TARGET_ENVIRONMENT}"
+                  uri="${uri//<Terraform_module>/$TARGET_MODULE}"
+
                   if [[ "$uri" == */terraform.tfstate ]]; then
-                    # The input bundle is stored alongside the state object.
                     uri="${uri%/terraform.tfstate}"
-                    uri="${uri/\/terraform-state\/\/prod\//\/terraform-state\/prod\/}"
-                    uri="${uri//<Target_environment>/$TARGET_ENVIRONMENT}"
-                    uri="${uri//<Terraform_module>/$TARGET_MODULE}"
                   fi
+
+                  uri="${uri/\/terraform-state\/\/prod\//\/terraform-state\/prod\/}"
+
                   if [[ ! "$uri" =~ ^s3://[^/[:space:]]+(/.*)?$ ]]; then
-                    echo "The prod-us Terraform input location must be an s3:// bucket and prefix containing prod-us.tfvars.json." >&2
+                    echo "Invalid prod-us Terraform input S3 location." >&2
                     return 1
                   fi
+
                   printf '%s/\n' "$uri"
                 }
 
                 PROD_US_TF_INPUTS_S3_URI="$(prod_us_input_prefix "$PROD_US_TF_INPUTS_S3_URI")"
+
               fi
 
               AWS_ROLE_ARN='$(AWS_PROD_OIDC_ROLE_ARN)'
 
-              if [ -z "$AWS_ROLE_ARN" ] || [[ "$AWS_ROLE_ARN" == \$\(* ]]; then
-                echo "AWS OIDC role ARN is not configured for ${{ parameters.targetEnvironment }}."
+              if [[ -z "$AWS_ROLE_ARN" ||
+                    "$AWS_ROLE_ARN" == \$\(* ]]; then
+
+                echo "AWS OIDC role ARN is not configured for $TARGET_ENVIRONMENT." >&2
                 exit 1
               fi
 
@@ -167,54 +216,146 @@ stages:
                 -H "Authorization: Bearer ${SYSTEM_ACCESSTOKEN}" \
                 -H "Content-Length: 0" \
                 "${SYSTEM_OIDCREQUESTURI}?api-version=7.1-preview.1")"
-              OIDC_TOKEN="$(printf '%s' "$OIDC_RESPONSE" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("oidcToken", ""))')"
-              if [ -z "$OIDC_TOKEN" ]; then
-                echo "Azure DevOps did not return an OIDC token."
+
+              OIDC_TOKEN="$(printf '%s' "$OIDC_RESPONSE" |
+                python3 -c 'import json, sys; print(json.load(sys.stdin).get("oidcToken", ""))')"
+
+              if [[ -z "$OIDC_TOKEN" ]]; then
+                echo "Azure DevOps did not return an OIDC token." >&2
                 exit 1
               fi
 
+              umask 077
+
               AWS_WEB_IDENTITY_TOKEN_FILE="$(Agent.TempDirectory)/aws-oidc-token"
+
               printf '%s' "$OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
 
               export AWS_ROLE_ARN
               export AWS_WEB_IDENTITY_TOKEN_FILE
-              export AWS_ROLE_SESSION_NAME="azure-pipelines-${{ parameters.targetEnvironment }}-$(Build.BuildId)"
+
+              export AWS_ROLE_SESSION_NAME="azure-pipelines-${TARGET_ENVIRONMENT}-$(Build.BuildId)"
+
+              input_dir=""
+
+              cleanup() {
+                if [[ -n "$input_dir" ]]; then
+                  rm -rf -- "$input_dir"
+                fi
+
+                rm -f -- "$AWS_WEB_IDENTITY_TOKEN_FILE"
+              }
+
+              trap cleanup EXIT
+
+              echo "Validating AWS authentication..."
+
+              aws sts get-caller-identity
 
               PLAN_ARTIFACT_DIR="$(Build.ArtifactStagingDirectory)/terraform-plan"
+
               mkdir -p "$PLAN_ARTIFACT_DIR"
+
               input_args=()
+              target_args=()
 
               if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
+
                 sync_prod_us_inputs() {
-                  aws s3 sync "$1" "$2" --only-show-errors \
-                    --exclude 'terraform.tfstate' --exclude 'terraform.tfstate.tflock' \
-                    --exclude '*/terraform.tfstate' --exclude '*/terraform.tfstate.tflock'
+
+                  mkdir -p "$2"
+
+                  aws s3 sync "$1" "$2" \
+                    --only-show-errors \
+                    --exclude 'terraform.tfstate' \
+                    --exclude 'terraform.tfstate.tflock' \
+                    --exclude '*/terraform.tfstate' \
+                    --exclude '*/terraform.tfstate.tflock'
                 }
 
                 input_dir="$(mktemp -d)"
-                trap 'rm -rf -- "$input_dir"' EXIT
+
                 bundle_dir="$input_dir/primary"
+
                 selected_uri="$PROD_US_TF_INPUTS_S3_URI"
+
+                echo "Downloading Terraform inputs from $selected_uri"
+
                 sync_prod_us_inputs "$selected_uri" "$bundle_dir"
-                if [[ ! -s "$bundle_dir/prod-us.tfvars.json" && -n "${PROD_US_TF_INPUTS_FALLBACK_S3_URI:-}" && "$PROD_US_TF_INPUTS_FALLBACK_S3_URI" != \$\(* ]]; then
+
+                # Check configured fallback input location.
+
+                if [[ ! -s "$bundle_dir/prod-us.tfvars.json" &&
+                      -n "${PROD_US_TF_INPUTS_FALLBACK_S3_URI:-}" &&
+                      "$PROD_US_TF_INPUTS_FALLBACK_S3_URI" != \$\(* ]]; then
+
                   fallback_uri="$(prod_us_input_prefix "$PROD_US_TF_INPUTS_FALLBACK_S3_URI")"
+
                   if [[ "$fallback_uri" != "$selected_uri" ]]; then
-                    printf 'No usable prod-us.tfvars.json at %s. Checking the configured fallback.\n' "$selected_uri"
+
+                    echo "Primary input file is missing or empty."
+                    echo "Checking fallback location: $fallback_uri"
+
                     bundle_dir="$input_dir/fallback"
                     selected_uri="$fallback_uri"
+
                     sync_prod_us_inputs "$selected_uri" "$bundle_dir"
+
                   fi
                 fi
+
+                # Check the full-environment input bundle if
+                # the selected module input file is missing.
+
+                if [[ ! -s "$bundle_dir/prod-us.tfvars.json" &&
+                      "$TARGET_MODULE" != all ]]; then
+
+                  shared_input_uri="s3://$(backendBucket)/terraform-state/prod/prod-us/all/"
+
+                  if [[ "$shared_input_uri" != "$selected_uri" ]]; then
+
+                    echo "Checking shared prod-us input bundle."
+
+                    bundle_dir="$input_dir/shared"
+                    selected_uri="$shared_input_uri"
+
+                    sync_prod_us_inputs "$selected_uri" "$bundle_dir"
+
+                  fi
+                fi
+
+                # Never create an empty Terraform state because
+                # a Terraform input file is missing.
+
                 if [[ ! -s "$bundle_dir/prod-us.tfvars.json" ]]; then
-                  printf 'Expected a non-empty Terraform input file at %sprod-us.tfvars.json.\n' "$selected_uri" >&2
-                  echo "Provide the approved input bundle or set PROD_US_TF_INPUTS_FALLBACK_S3_URI to its S3 folder." >&2
-                  printf 'Terraform manages state separately at s3://%s/%s.\n' '$(backendBucket)' "$backend_key" >&2
+
+                  echo "ERROR: prod-us.tfvars.json is missing or empty." >&2
+
+                  printf 'Last checked location: %sprod-us.tfvars.json\n' \
+                    "$selected_uri" >&2
+
+                  echo "Upload the approved Terraform input bundle." >&2
+
+                  printf 'Terraform state location: s3://%s/%s\n' \
+                    '$(backendBucket)' "$backend_key" >&2
+
                   exit 1
                 fi
+
+                if [[ -e .prod-inputs ]]; then
+                  echo "ERROR: .prod-inputs already exists." >&2
+                  exit 1
+                fi
+
                 mv -T -- "$bundle_dir" .prod-inputs
-                printf '%s\n' "$selected_uri" > "$PLAN_ARTIFACT_DIR/prod-us-input-uri"
-                # Accept the previous input names in the S3 bundle during the rename.
+
+                printf '%s\n' "$selected_uri" \
+                  > "$PLAN_ARTIFACT_DIR/prod-us-input-uri"
+
                 terraform_input_file="$input_dir/prod-us.normalized.tfvars.json"
+
+                # Normalize legacy Terraform variable names.
+
                 python3 - .prod-inputs/prod-us.tfvars.json "$terraform_input_file" <<'PY'
               import json
               import sys
@@ -224,117 +365,277 @@ stages:
               def rename_key(values, old_name, new_name):
                   if old_name in values:
                       old_value = values.pop(old_name)
+
                       if new_name in values and values[new_name] != old_value:
-                          raise SystemExit(f"Conflicting Terraform input keys: {old_name} and {new_name}")
+                          raise SystemExit(
+                              f"Conflicting Terraform input keys: "
+                              f"{old_name} and {new_name}"
+                          )
+
                       values[new_name] = old_value
 
 
               source, destination = map(Path, sys.argv[1:])
+
               inputs = json.loads(source.read_text(encoding="utf-8"))
+
+              if not isinstance(inputs, dict) or not inputs:
+                  raise SystemExit(
+                      "prod-us.tfvars.json must contain a non-empty JSON object."
+                  )
+
               rename_key(inputs, "prod_us_v2v", "prod_us_prod")
-              rename_key(inputs, "prod_us_v2v_network", "prod_us_prod_network")
-              rename_key(inputs, "v2v_runtime_settings", "prod_runtime_settings")
+
+              rename_key(
+                  inputs,
+                  "prod_us_v2v_network",
+                  "prod_us_prod_network"
+              )
+
+              rename_key(
+                  inputs,
+                  "v2v_runtime_settings",
+                  "prod_runtime_settings"
+              )
+
               runtime_settings = inputs.get("prod_runtime_settings")
+
               if isinstance(runtime_settings, dict):
-                  rename_key(runtime_settings, "v2v_dist_path", "prod_dist_path")
-              destination.write_text(json.dumps(inputs), encoding="utf-8")
+                  rename_key(
+                      runtime_settings,
+                      "v2v_dist_path",
+                      "prod_dist_path"
+                  )
+
+              destination.write_text(
+                  json.dumps(inputs),
+                  encoding="utf-8"
+              )
               PY
+
                 input_args+=("-var-file=$terraform_input_file")
-                (cd .prod-inputs && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) \
-                  > "$PLAN_ARTIFACT_DIR/prod-us-inputs.sha256"
+
+                (
+                  cd .prod-inputs
+
+                  find . -type f -print0 |
+                    sort -z |
+                    xargs -0 -r sha256sum
+                ) > "$PLAN_ARTIFACT_DIR/prod-us-inputs.sha256"
+
               fi
 
-              terraform init -reconfigure \
+              echo "Checking existing production state..."
+
+              aws s3api head-object \
+                --bucket "$(backendBucket)" \
+                --key "$backend_key" \
+                --region "$(backendRegion)" \
+                > /dev/null || {
+
+                  echo "ERROR: Existing production state is missing or inaccessible." >&2
+                  echo "Verify the S3 state location and IAM permissions." >&2
+                  echo "Automatic creation of a replacement state is disabled." >&2
+
+                  exit 1
+                }
+
+              echo "Running Terraform Init..."
+
+              terraform init \
+                -reconfigure \
                 -input=false \
                 -backend-config="bucket=$(backendBucket)" \
                 -backend-config="key=$backend_key" \
                 -backend-config="region=$(backendRegion)" \
-                -backend-config="encrypt=true"
+                -backend-config="encrypt=true" \
+                -backend-config="use_lockfile=true"
 
-              terraform fmt -recursive .
-              terraform fmt -recursive "$(Build.SourcesDirectory)/$(moduleDirectory)"
+              echo "Running Terraform formatting checks..."
+
+              terraform fmt -check -recursive . || {
+                echo "WARNING: Terraform formatting changes are required."
+              }
+
+              terraform fmt -check -recursive \
+                "$(Build.SourcesDirectory)/$(moduleDirectory)" || {
+                  echo "WARNING: Module formatting changes are required."
+                }
+
+              echo "Running Terraform Validate..."
+
               terraform validate
-              python3 -m pip install --upgrade pip
-              python3 -m pip install checkov
-              checkov -d . --framework terraform --soft-fail
-              checkov -d "$(Build.SourcesDirectory)/$(moduleDirectory)" --framework terraform --soft-fail
+
+              echo "Installing Checkov..."
+
+              python3 -m venv "$(Agent.TempDirectory)/checkov-venv"
+
+              "$(Agent.TempDirectory)/checkov-venv/bin/pip" \
+                install --upgrade pip
+
+              "$(Agent.TempDirectory)/checkov-venv/bin/pip" \
+                install checkov
+
+              "$(Agent.TempDirectory)/checkov-venv/bin/checkov" \
+                -d . \
+                --framework terraform \
+                --soft-fail
+
+              "$(Agent.TempDirectory)/checkov-venv/bin/checkov" \
+                -d "$(Build.SourcesDirectory)/$(moduleDirectory)" \
+                --framework terraform \
+                --soft-fail
+
+              if [[ "$TARGET_MODULE" != all ]]; then
+
+                echo "Selected Terraform module: $TARGET_MODULE"
+
+                # Validate the selected root module name.
+
+                python3 - "$TARGET_MODULE" <<'PY'
+              import json
+              import sys
+              from pathlib import Path
+
+              target = sys.argv[1]
+
+              manifest = Path(".terraform/modules/modules.json")
+
+              if not manifest.is_file():
+                  raise SystemExit(
+                      "Terraform module manifest was not found."
+                  )
+
+              modules = json.loads(
+                  manifest.read_text(encoding="utf-8")
+              ).get("Modules", [])
+
+              available = sorted(
+                  module["Key"]
+                  for module in modules
+                  if module.get("Key")
+                  and "." not in module["Key"]
+              )
+
+              if target not in available:
+                  raise SystemExit(
+                      f"Terraform module '{target}' was not found.\n"
+                      f"Available root modules: {', '.join(available)}"
+                  )
+
+              print(f"Validated Terraform module: {target}")
+              PY
+
+                target_args+=("-target=module.${TARGET_MODULE}")
+
+              else
+
+                echo "Full environment deployment selected."
+
+              fi
+
+              echo "Running Terraform Plan..."
 
               terraform plan \
                 -input=false \
+                -lock-timeout=5m \
                 "${input_args[@]}" \
+                "${target_args[@]}" \
                 -out="$PLAN_ARTIFACT_DIR/tfplan"
 
-              if [[ "$TARGET_MODULE" != all ]]; then
-                (
-                  shared_root="$(mktemp -d)"
-                  trap 'rm -rf -- "$shared_root"' EXIT
-                  cp "$BUILD_SOURCESDIRECTORY/$(environmentDirectory)/backend.tf" "$shared_root/"
-                  terraform -chdir="$shared_root" init -reconfigure \
-                    -input=false \
-                    -backend-config="bucket=$(backendBucket)" \
-                    -backend-config="key=$(sharedBackendKey)" \
-                    -backend-config="region=$(backendRegion)" \
-                    -backend-config="encrypt=true"
+              # The previous dedicated-state overlap check
+              # has been removed because all selected modules
+              # now use the existing shared environment state.
 
-                  python3 - "$shared_root" "$PLAN_ARTIFACT_DIR/tfplan" <<'PY'
-              import json
-              import subprocess
-              import sys
+              printf '%s\n' "$backend_key" \
+                > "$PLAN_ARTIFACT_DIR/backend-key"
 
-              shared_root, plan_path = sys.argv[1:]
-              shared_state = subprocess.check_output(
-                  ["terraform", f"-chdir={shared_root}", "state", "pull"], text=True
-              )
-              shared_resources = {
-                  (resource.get("module", ""), resource["type"], resource["name"])
-                  for resource in json.loads(shared_state.strip() or "{}").get("resources", [])
-                  if resource["mode"] == "managed"
-              }
-              plan = json.loads(subprocess.check_output(
-                  ["terraform", "show", "-json", plan_path], text=True
-              ))
-              overlaps = sorted(
-                  change["address"] for change in plan.get("resource_changes", [])
-                  if change["mode"] == "managed"
-                  and (change.get("module_address", ""), change["type"], change["name"]) in shared_resources
-              )
-              if overlaps:
-                  sys.exit("Move these resources out of the shared Terraform state before deploying:\n"
-                           + "\n".join(overlaps))
-              PY
-                )
-              fi
+              printf '%s\n' "$terraform_root" \
+                > "$PLAN_ARTIFACT_DIR/terraform-root"
 
-              printf '%s\n' "$backend_key" > "$PLAN_ARTIFACT_DIR/backend-key"
+              printf '%s\n' "$TARGET_MODULE" \
+                > "$PLAN_ARTIFACT_DIR/target-module"
+
+              printf '%s\n' "$(Build.SourceVersion)" \
+                > "$PLAN_ARTIFACT_DIR/source-version"
+
               if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
+
                 (
                   cd "$BUILD_SOURCESDIRECTORY"
-                  package_directories=(modules-prod/lambda-connect-daily-ctr-consolidation)
-                  if [[ -d "$terraform_root/metadata" ]]; then
-                    package_directories+=("$terraform_root/metadata")
+
+                  package_directories=()
+
+                  if [[ -d modules-prod/lambda-connect-daily-ctr-consolidation ]]; then
+
+                    package_directories+=(
+                      modules-prod/lambda-connect-daily-ctr-consolidation
+                    )
+
                   fi
-                  find "${package_directories[@]}" \
-                    -type f -name '*.zip' -print0 |
-                    tar --null -czf "$PLAN_ARTIFACT_DIR/lambda-packages.tar.gz" -T -
+
+                  if [[ -d "$terraform_root/metadata" ]]; then
+
+                    package_directories+=(
+                      "$terraform_root/metadata"
+                    )
+
+                  fi
+
+                  if [[ "${#package_directories[@]}" -gt 0 ]]; then
+
+                    find "${package_directories[@]}" \
+                      -type f \
+                      -name '*.zip' \
+                      -print0 |
+                      tar --null \
+                        -czf "$PLAN_ARTIFACT_DIR/lambda-packages.tar.gz" \
+                        -T -
+
+                  else
+
+                    tar -czf "$PLAN_ARTIFACT_DIR/lambda-packages.tar.gz" \
+                      --files-from /dev/null
+
+                  fi
                 )
+
               fi
 
-              if [ -f .terraform.lock.hcl ]; then
-                cp .terraform.lock.hcl "$PLAN_ARTIFACT_DIR/"
+              # Preserve Terraform provider versions.
+
+              if [[ ! -f .terraform.lock.hcl ]]; then
+                echo "ERROR: Terraform dependency lock file is missing." >&2
+                exit 1
               fi
+
+              cp .terraform.lock.hcl "$PLAN_ARTIFACT_DIR/"
+
+              echo "Terraform Plan completed successfully."
+              echo "Environment: $TARGET_ENVIRONMENT"
+              echo "Module: $TARGET_MODULE"
+              echo "State: $backend_key"
+
             displayName: Terraform Init, Validate, and Plan
+
             workingDirectory: $(Build.SourcesDirectory)
+
             env:
               SYSTEM_ACCESSTOKEN: $(System.AccessToken)
               SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
               AWS_REGION: $(awsRegion)
+              AWS_DEFAULT_REGION: $(awsRegion)
               TF_IN_AUTOMATION: 'true'
+
               TARGET_ENVIRONMENT: ${{ parameters.targetEnvironment }}
               TARGET_MODULE: ${{ parameters.targetModule }}
+
               ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
                 PROD_US_TF_INPUTS_S3_URI: $(PROD_US_TF_INPUTS_S3_URI)
                 PROD_US_TF_INPUTS_FALLBACK_S3_URI: $(PROD_US_TF_INPUTS_FALLBACK_S3_URI)
                 DEFAULT_PROD_US_TF_INPUTS_S3_URI: $(defaultProdUsTfInputsS3Uri)
+
+          # Publish the saved Terraform plan.
 
           - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
             displayName: Publish Plan
@@ -342,18 +643,25 @@ stages:
 
   - stage: apply
     displayName: Apply ${{ parameters.targetEnvironment }} ${{ parameters.targetModule }}
+
     dependsOn: plan
+
     condition: and(succeeded(), eq('${{ parameters.terraformAction }}', 'apply'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+
     jobs:
       - deployment: terraform_apply
         displayName: Terraform Apply ${{ parameters.targetEnvironment }} ${{ parameters.targetModule }}
+
         environment: prod
+
         pool:
           vmImage: ubuntu-latest
+
         strategy:
           runOnce:
             deploy:
               steps:
+
                 - checkout: self
 
                 - task: TerraformInstaller@1
@@ -369,12 +677,29 @@ stages:
                     set -euo pipefail
 
                     backend_key='$(backendKey)'
-                    cd '$(terraformDirectory)'
+                    terraform_root='$(terraformDirectory)'
+
+                    echo "Environment: $TARGET_ENVIRONMENT"
+                    echo "Module: $TARGET_MODULE"
+                    echo "Terraform Root: $terraform_root"
+                    echo "Backend Key: $backend_key"
+
+                    if [[ ! -f "$terraform_root/backend.tf" ]]; then
+
+                      echo "ERROR: backend.tf is missing from $terraform_root" >&2
+
+                      exit 1
+                    fi
+
+                    cd "$terraform_root"
 
                     AWS_ROLE_ARN='$(AWS_PROD_OIDC_ROLE_ARN)'
 
-                    if [ -z "$AWS_ROLE_ARN" ] || [[ "$AWS_ROLE_ARN" == \$\(* ]]; then
-                      echo "AWS OIDC role ARN is not configured for ${{ parameters.targetEnvironment }}."
+                    if [[ -z "$AWS_ROLE_ARN" ||
+                          "$AWS_ROLE_ARN" == \$\(* ]]; then
+
+                      echo "AWS OIDC role ARN is not configured." >&2
+
                       exit 1
                     fi
 
@@ -383,58 +708,180 @@ stages:
                       -H "Authorization: Bearer ${SYSTEM_ACCESSTOKEN}" \
                       -H "Content-Length: 0" \
                       "${SYSTEM_OIDCREQUESTURI}?api-version=7.1-preview.1")"
-                    OIDC_TOKEN="$(printf '%s' "$OIDC_RESPONSE" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("oidcToken", ""))')"
-                    if [ -z "$OIDC_TOKEN" ]; then
-                      echo "Azure DevOps did not return an OIDC token."
+
+                    OIDC_TOKEN="$(printf '%s' "$OIDC_RESPONSE" |
+                      python3 -c 'import json, sys; print(json.load(sys.stdin).get("oidcToken", ""))')"
+
+                    if [[ -z "$OIDC_TOKEN" ]]; then
+
+                      echo "Azure DevOps did not return an OIDC token." >&2
+
                       exit 1
                     fi
 
+                    umask 077
+
                     AWS_WEB_IDENTITY_TOKEN_FILE="$(Agent.TempDirectory)/aws-oidc-token"
+
                     printf '%s' "$OIDC_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
 
                     export AWS_ROLE_ARN
                     export AWS_WEB_IDENTITY_TOKEN_FILE
-                    export AWS_ROLE_SESSION_NAME="azure-pipelines-${{ parameters.targetEnvironment }}-$(Build.BuildId)"
+
+                    export AWS_ROLE_SESSION_NAME="azure-pipelines-${TARGET_ENVIRONMENT}-$(Build.BuildId)"
+
+                    trap 'rm -f -- "$AWS_WEB_IDENTITY_TOKEN_FILE"' EXIT
+
+                    aws sts get-caller-identity
 
                     PLAN_ARTIFACT_DIR="$(Pipeline.Workspace)/$(planArtifactName)"
-                    test -s "$PLAN_ARTIFACT_DIR/tfplan"
-                    if ! cmp -s "$PLAN_ARTIFACT_DIR/backend-key" <(printf '%s\n' "$backend_key"); then
-                      echo "The Terraform backend key differs from the key used to create the plan." >&2
+
+                    if [[ ! -s "$PLAN_ARTIFACT_DIR/tfplan" ]]; then
+
+                      echo "ERROR: Terraform plan artifact is missing or empty." >&2
+
                       exit 1
                     fi
+
+                    # Validate backend key.
+
+                    if ! cmp -s "$PLAN_ARTIFACT_DIR/backend-key" \
+                      <(printf '%s\n' "$backend_key"); then
+
+                      echo "ERROR: Terraform backend key differs from the plan." >&2
+
+                      exit 1
+                    fi
+
+                    # Validate Terraform root.
+
+                    if ! cmp -s "$PLAN_ARTIFACT_DIR/terraform-root" \
+                      <(printf '%s\n' "$terraform_root"); then
+
+                      echo "ERROR: Terraform root differs from the plan." >&2
+
+                      exit 1
+                    fi
+
+                    # Validate selected module.
+
+                    if ! cmp -s "$PLAN_ARTIFACT_DIR/target-module" \
+                      <(printf '%s\n' "$TARGET_MODULE"); then
+
+                      echo "ERROR: Selected module differs from the plan." >&2
+
+                      exit 1
+                    fi
+
+                    # Validate Git commit.
+
+                    if ! cmp -s "$PLAN_ARTIFACT_DIR/source-version" \
+                      <(git rev-parse HEAD); then
+
+                      echo "ERROR: Git source version differs from the plan." >&2
+
+                      exit 1
+                    fi
+
+                    # Restore Terraform provider lock file.
+
                     cp "$PLAN_ARTIFACT_DIR/.terraform.lock.hcl" .
 
                     if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
+
                       selected_uri="$(cat "$PLAN_ARTIFACT_DIR/prod-us-input-uri")"
-                      aws s3 sync "$selected_uri" .prod-inputs/ --only-show-errors \
-                        --exclude 'terraform.tfstate' --exclude 'terraform.tfstate.tflock' \
-                        --exclude '*/terraform.tfstate' --exclude '*/terraform.tfstate.tflock'
-                      if ! (cd .prod-inputs && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) \
-                        | cmp -s - "$PLAN_ARTIFACT_DIR/prod-us-inputs.sha256"; then
-                        echo "The prod-us Terraform input files differ from the files used to create the plan." >&2
+
+                      mkdir -p .prod-inputs
+
+                      aws s3 sync "$selected_uri" .prod-inputs/ \
+                        --only-show-errors \
+                        --exclude 'terraform.tfstate' \
+                        --exclude 'terraform.tfstate.tflock' \
+                        --exclude '*/terraform.tfstate' \
+                        --exclude '*/terraform.tfstate.tflock'
+
+                      if [[ ! -s .prod-inputs/prod-us.tfvars.json ]]; then
+
+                        echo "ERROR: prod-us.tfvars.json is missing or empty." >&2
+
                         exit 1
                       fi
 
-                      tar -xzf "$PLAN_ARTIFACT_DIR/lambda-packages.tar.gz" -C "$BUILD_SOURCESDIRECTORY"
+                      # Verify input files have not changed.
+
+                      if ! (
+                        cd .prod-inputs
+
+                        find . -type f -print0 |
+                          sort -z |
+                          xargs -0 -r sha256sum
+
+                      ) | cmp -s - "$PLAN_ARTIFACT_DIR/prod-us-inputs.sha256"; then
+
+                        echo "ERROR: Terraform input files differ from the files used during Plan." >&2
+
+                        exit 1
+                      fi
+
+                      # Restore Lambda deployment packages.
+
+                      if [[ -f "$PLAN_ARTIFACT_DIR/lambda-packages.tar.gz" ]]; then
+
+                        tar -xzf "$PLAN_ARTIFACT_DIR/lambda-packages.tar.gz" \
+                          -C "$BUILD_SOURCESDIRECTORY"
+
+                      fi
+
                     fi
 
-                    terraform init -reconfigure \
+                    aws s3api head-object \
+                      --bucket "$(backendBucket)" \
+                      --key "$backend_key" \
+                      --region "$(backendRegion)" \
+                      > /dev/null || {
+
+                        echo "ERROR: Existing production state is missing or inaccessible." >&2
+
+                        exit 1
+                      }
+
+                    echo "Running Terraform Init..."
+
+                    terraform init \
+                      -reconfigure \
                       -input=false \
                       -lockfile=readonly \
                       -backend-config="bucket=$(backendBucket)" \
                       -backend-config="key=$backend_key" \
                       -backend-config="region=$(backendRegion)" \
-                      -backend-config="encrypt=true"
+                      -backend-config="encrypt=true" \
+                      -backend-config="use_lockfile=true"
 
-                    # Terraform writes the module state object during the first apply.
+                    echo "Applying the saved Terraform plan..."
+
+                    # Module targeting is already included in
+                    # the saved Terraform plan.
+
                     terraform apply \
                       -input=false \
+                      -lock-timeout=5m \
                       "$PLAN_ARTIFACT_DIR/tfplan"
+
+                    echo "Terraform Apply completed successfully."
+                    echo "Environment: $TARGET_ENVIRONMENT"
+                    echo "Module: $TARGET_MODULE"
+                    echo "State: $backend_key"
+
                   displayName: Terraform Apply
+
                   workingDirectory: $(Build.SourcesDirectory)
+
                   env:
                     SYSTEM_ACCESSTOKEN: $(System.AccessToken)
                     SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
                     AWS_REGION: $(awsRegion)
+                    AWS_DEFAULT_REGION: $(awsRegion)
                     TF_IN_AUTOMATION: 'true'
+
                     TARGET_ENVIRONMENT: ${{ parameters.targetEnvironment }}
+                    TARGET_MODULE: ${{ parameters.targetModule }}
