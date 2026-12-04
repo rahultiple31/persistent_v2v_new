@@ -1,4 +1,4 @@
-# Full-environment and named-module deployments use shared Terraform state.
+# Each environment and target module has its own Terraform state key.
 # Named-module deployments use Terraform resource targeting.
 
 name: BTSGSD-Prod-Infrastructure
@@ -96,10 +96,7 @@ variables:
   # FIX: Always use the existing environment Terraform root.
   terraformDirectory: '$(environmentDirectory)'
 
-  # FIX: Use the existing shared state for all modules.
-  sharedBackendKey: 'terraform-state/prod/$(awsRegion)/connect/terraform.tfstate'
-
-  backendKey: '$(sharedBackendKey)'
+  backendKey: 'terraform-state/prod/$(awsRegion)/${{ parameters.targetModule }}/terraform.tfstate'
 
 pool:
   vmImage: ubuntu-latest
@@ -392,9 +389,9 @@ stages:
                 --region "$(backendRegion)" \
                 > /dev/null || {
 
-                  echo "ERROR: Existing production state is missing or inaccessible." >&2
-                  echo "Verify the S3 state location and IAM permissions." >&2
-                  echo "Automatic creation of a replacement state is disabled." >&2
+                  printf 'ERROR: Production state for %s is missing or inaccessible at s3://%s/%s\n' \
+                    "$TARGET_MODULE" '$(backendBucket)' "$backend_key" >&2
+                  echo "Verify IAM access or migrate the existing resources into the selected state key before rerunning." >&2
 
                   exit 1
                 }
@@ -501,10 +498,6 @@ stages:
                 "${input_args[@]}" \
                 "${target_args[@]}" \
                 -out="$PLAN_ARTIFACT_DIR/tfplan"
-
-              # The previous dedicated-state overlap check
-              # has been removed because all selected modules
-              # now use the existing shared environment state.
 
               printf '%s\n' "$backend_key" \
                 > "$PLAN_ARTIFACT_DIR/backend-key"
@@ -799,7 +792,8 @@ stages:
                       --region "$(backendRegion)" \
                       > /dev/null || {
 
-                        echo "ERROR: Existing production state is missing or inaccessible." >&2
+                        printf 'ERROR: Production state for %s is missing or inaccessible at s3://%s/%s\n' \
+                          "$TARGET_MODULE" '$(backendBucket)' "$backend_key" >&2
 
                         exit 1
                       }
