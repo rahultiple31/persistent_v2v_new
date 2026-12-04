@@ -166,41 +166,6 @@ stages:
               printf 'Terraform state: s3://%s/%s\n' \
                 '$(backendBucket)' "$backend_key"
 
-              if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
-
-                if [[ -z "${PROD_US_TF_INPUTS_S3_URI:-}" ||
-                      "${PROD_US_TF_INPUTS_S3_URI:-}" == \$\(* ]]; then
-
-                  PROD_US_TF_INPUTS_S3_URI="$DEFAULT_PROD_US_TF_INPUTS_S3_URI"
-                fi
-
-                prod_us_input_prefix() {
-
-                  local uri="${1%/}"
-
-                  uri="${uri//<targetEnvironment>/$TARGET_ENVIRONMENT}"
-                  uri="${uri//<targetModule>/$TARGET_MODULE}"
-                  uri="${uri//<Target_environment>/$TARGET_ENVIRONMENT}"
-                  uri="${uri//<Terraform_module>/$TARGET_MODULE}"
-
-                  if [[ "$uri" == */terraform.tfstate ]]; then
-                    uri="${uri%/terraform.tfstate}"
-                  fi
-
-                  uri="${uri/\/terraform-state\/\/prod\//\/terraform-state\/prod\/}"
-
-                  if [[ ! "$uri" =~ ^s3://[^/[:space:]]+(/.*)?$ ]]; then
-                    echo "Invalid prod-us Terraform input S3 location." >&2
-                    return 1
-                  fi
-
-                  printf '%s/\n' "$uri"
-                }
-
-                PROD_US_TF_INPUTS_S3_URI="$(prod_us_input_prefix "$PROD_US_TF_INPUTS_S3_URI")"
-
-              fi
-
               AWS_ROLE_ARN='$(AWS_PROD_OIDC_ROLE_ARN)'
 
               if [[ -z "$AWS_ROLE_ARN" ||
@@ -260,84 +225,79 @@ stages:
 
               if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
 
-                sync_prod_us_inputs() {
+                prod_us_input_prefix() {
+                  local uri="${1%/}"
 
-                  mkdir -p "$2"
+                  uri="${uri//<targetEnvironment>/$TARGET_ENVIRONMENT}"
+                  uri="${uri//<targetModule>/$TARGET_MODULE}"
+                  uri="${uri//<Target_environment>/$TARGET_ENVIRONMENT}"
+                  uri="${uri//<Terraform_module>/$TARGET_MODULE}"
 
-                  aws s3 sync "$1" "$2" \
+                  if [[ "$uri" == */terraform.tfstate ]]; then
+                    uri="${uri%/terraform.tfstate}"
+                  fi
+
+                  uri="${uri/\/terraform-state\/\/prod\//\/terraform-state\/prod\/}"
+
+                  if [[ ! "$uri" =~ ^s3://[^/[:space:]]+(/.*)?$ ]]; then
+                    echo "Invalid prod-us Terraform input S3 location." >&2
+                    return 1
+                  fi
+
+                  printf '%s/\n' "$uri"
+                }
+
+                primary_uri="${PROD_US_TF_INPUTS_S3_URI:-}"
+                if [[ -z "$primary_uri" || "$primary_uri" == \$\(* ]]; then
+                  primary_uri="$DEFAULT_PROD_US_TF_INPUTS_S3_URI"
+                fi
+
+                inputs_root='s3://$(backendBucket)/terraform-state/prod'
+                # Keep the configured locations and existing shared bundle ahead of the additional defaults.
+                input_candidates=(
+                  "$primary_uri"
+                  "${PROD_US_TF_INPUTS_FALLBACK_S3_URI:-}"
+                  "$inputs_root/$TARGET_ENVIRONMENT/all/"
+                  "$DEFAULT_PROD_US_TF_INPUTS_S3_URI"
+                  "$inputs_root/$TARGET_ENVIRONMENT/$TARGET_MODULE/"
+                  "$inputs_root/$(awsRegion)/all/"
+                )
+
+                input_dir="$(mktemp -d)"
+                selected_uri=""
+                checked_uris=()
+                declare -A checked_prefixes=()
+                for candidate in "${input_candidates[@]}"; do
+                  if [[ -z "$candidate" || "$candidate" == \$\(* ]]; then
+                    continue
+                  fi
+                  candidate_uri="$(prod_us_input_prefix "$candidate")"
+                  if [[ -n "${checked_prefixes[$candidate_uri]:-}" ]]; then
+                    continue
+                  fi
+                  checked_prefixes["$candidate_uri"]=1
+                  checked_uris+=("${candidate_uri}prod-us.tfvars.json")
+
+                  bundle_dir="$(mktemp -d "$input_dir/bundle.XXXXXX")"
+                  printf 'Checking Terraform inputs at %sprod-us.tfvars.json\n' "$candidate_uri"
+                  aws s3 sync "$candidate_uri" "$bundle_dir" \
                     --only-show-errors \
                     --exclude 'terraform.tfstate' \
                     --exclude 'terraform.tfstate.tflock' \
                     --exclude '*/terraform.tfstate' \
                     --exclude '*/terraform.tfstate.tflock'
-                }
 
-                input_dir="$(mktemp -d)"
-
-                bundle_dir="$input_dir/primary"
-
-                selected_uri="$PROD_US_TF_INPUTS_S3_URI"
-
-                echo "Downloading Terraform inputs from $selected_uri"
-
-                sync_prod_us_inputs "$selected_uri" "$bundle_dir"
-
-                # Check configured fallback input location.
-
-                if [[ ! -s "$bundle_dir/prod-us.tfvars.json" &&
-                      -n "${PROD_US_TF_INPUTS_FALLBACK_S3_URI:-}" &&
-                      "$PROD_US_TF_INPUTS_FALLBACK_S3_URI" != \$\(* ]]; then
-
-                  fallback_uri="$(prod_us_input_prefix "$PROD_US_TF_INPUTS_FALLBACK_S3_URI")"
-
-                  if [[ "$fallback_uri" != "$selected_uri" ]]; then
-
-                    echo "Primary input file is missing or empty."
-                    echo "Checking fallback location: $fallback_uri"
-
-                    bundle_dir="$input_dir/fallback"
-                    selected_uri="$fallback_uri"
-
-                    sync_prod_us_inputs "$selected_uri" "$bundle_dir"
-
+                  if [[ -s "$bundle_dir/prod-us.tfvars.json" ]]; then
+                    selected_uri="$candidate_uri"
+                    break
                   fi
-                fi
+                done
 
-                # Check the full-environment input bundle if
-                # the selected module input file is missing.
-
-                if [[ ! -s "$bundle_dir/prod-us.tfvars.json" &&
-                      "$TARGET_MODULE" != all ]]; then
-
-                  shared_input_uri="s3://$(backendBucket)/terraform-state/prod/prod-us/all/"
-
-                  if [[ "$shared_input_uri" != "$selected_uri" ]]; then
-
-                    echo "Checking shared prod-us input bundle."
-
-                    bundle_dir="$input_dir/shared"
-                    selected_uri="$shared_input_uri"
-
-                    sync_prod_us_inputs "$selected_uri" "$bundle_dir"
-
-                  fi
-                fi
-
-                # Never create an empty Terraform state because
-                # a Terraform input file is missing.
-
-                if [[ ! -s "$bundle_dir/prod-us.tfvars.json" ]]; then
-
+                if [[ -z "$selected_uri" ]]; then
                   echo "ERROR: prod-us.tfvars.json is missing or empty." >&2
-
-                  printf 'Last checked location: %sprod-us.tfvars.json\n' \
-                    "$selected_uri" >&2
-
-                  echo "Upload the approved Terraform input bundle." >&2
-
-                  printf 'Terraform state location: s3://%s/%s\n' \
-                    '$(backendBucket)' "$backend_key" >&2
-
+                  echo "Checked S3 object locations:" >&2
+                  printf '  %s\n' "${checked_uris[@]}" >&2
+                  echo "Upload the approved bundle or set PROD_US_TF_INPUTS_S3_URI to its S3 folder." >&2
                   exit 1
                 fi
 
