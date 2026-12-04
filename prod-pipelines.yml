@@ -70,6 +70,16 @@ parameters:
       - plan
       - apply
 
+  - name: prodUsTfInputsS3Uri
+    displayName: Prod US Terraform input S3 URI (or use-pipeline-variable)
+    type: string
+    default: use-pipeline-variable
+
+  - name: prodUsTfInputsS3Bucket
+    displayName: Prod US Terraform input bucket name (or use-input-uri)
+    type: string
+    default: use-input-uri
+
 variables:
   terraformVersion: '1.10.0'
   workingDirectory: 'environments/${{ parameters.targetEnvironment }}'
@@ -77,6 +87,12 @@ variables:
     awsRegion: 'us-east-1'
     moduleDirectory: 'modules-prod'
     backendKey: 'terraform-state/prod/us-east-1/connect/terraform.tfstate'
+    ${{ if ne(parameters.prodUsTfInputsS3Uri, 'use-pipeline-variable') }}:
+      resolvedProdUsTfInputsS3Uri: ${{ parameters.prodUsTfInputsS3Uri }}
+    ${{ elseif ne(parameters.prodUsTfInputsS3Bucket, 'use-input-uri') }}:
+      resolvedProdUsTfInputsS3Uri: 's3://${{ parameters.prodUsTfInputsS3Bucket }}/terraform-state/prod/${{ parameters.targetEnvironment }}/${{ parameters.targetModule }}/'
+    ${{ else }}:
+      resolvedProdUsTfInputsS3Uri: $(PROD_US_TF_INPUTS_S3_URI)
   ${{ elseif eq(parameters.targetEnvironment, 'prod-eu') }}:
     awsRegion: 'eu-central-1'
     moduleDirectory: 'modules-prod/connect'
@@ -108,6 +124,11 @@ stages:
 
           - script: |
               set -euo pipefail
+
+              if [[ "$TARGET_ENVIRONMENT" == prod-us && ! "${PROD_US_TF_INPUTS_S3_URI:-}" =~ ^s3://[^/[:space:]]+(/.*)?$ ]]; then
+                echo "Set prodUsTfInputsS3Bucket, prodUsTfInputsS3Uri, or PROD_US_TF_INPUTS_S3_URI. The resolved S3 prefix must contain prod-us.tfvars.json." >&2
+                exit 1
+              fi
 
               target_args=()
               if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
@@ -189,13 +210,11 @@ stages:
               input_args=()
 
               if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
-                if [[ "${PROD_US_TF_INPUTS_S3_URI:-}" != s3://* ]]; then
-                  echo "Set PROD_US_TF_INPUTS_S3_URI to the production Terraform input prefix." >&2
+                aws s3 sync "$PROD_US_TF_INPUTS_S3_URI" .prod-inputs/ --only-show-errors
+                if [[ ! -s .prod-inputs/prod-us.tfvars.json ]]; then
+                  echo "The configured S3 prefix must contain a non-empty prod-us.tfvars.json at its root." >&2
                   exit 1
                 fi
-
-                aws s3 sync "$PROD_US_TF_INPUTS_S3_URI" .prod-inputs/ --only-show-errors
-                test -s .prod-inputs/prod-us.tfvars.json
                 # Accept the previous input names in the S3 bundle during the rename.
                 terraform_input_file="$(mktemp --suffix=.tfvars.json)"
                 trap 'rm -f -- "$terraform_input_file"' EXIT
@@ -256,7 +275,7 @@ stages:
               TARGET_ENVIRONMENT: ${{ parameters.targetEnvironment }}
               TARGET_MODULE: ${{ parameters.targetModule }}
               ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
-                PROD_US_TF_INPUTS_S3_URI: $(PROD_US_TF_INPUTS_S3_URI)
+                PROD_US_TF_INPUTS_S3_URI: $(resolvedProdUsTfInputsS3Uri)
 
           - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
             displayName: Publish Plan
@@ -290,6 +309,11 @@ stages:
                 - script: |
                     set -euo pipefail
 
+                    if [[ "$TARGET_ENVIRONMENT" == prod-us && ! "${PROD_US_TF_INPUTS_S3_URI:-}" =~ ^s3://[^/[:space:]]+(/.*)?$ ]]; then
+                      echo "Set prodUsTfInputsS3Bucket, prodUsTfInputsS3Uri, or PROD_US_TF_INPUTS_S3_URI. The resolved S3 prefix must contain prod-us.tfvars.json." >&2
+                      exit 1
+                    fi
+
                     AWS_ROLE_ARN='$(AWS_PROD_OIDC_ROLE_ARN)'
 
                     if [ -z "$AWS_ROLE_ARN" ] || [[ "$AWS_ROLE_ARN" == \$\(* ]]; then
@@ -320,11 +344,6 @@ stages:
                     cp "$PLAN_ARTIFACT_DIR/.terraform.lock.hcl" .
 
                     if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
-                      if [[ "${PROD_US_TF_INPUTS_S3_URI:-}" != s3://* ]]; then
-                        echo "Set PROD_US_TF_INPUTS_S3_URI to the production Terraform input prefix." >&2
-                        exit 1
-                      fi
-
                       aws s3 sync "$PROD_US_TF_INPUTS_S3_URI" .prod-inputs/ --only-show-errors
                       (cd .prod-inputs && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) \
                         | cmp - "$PLAN_ARTIFACT_DIR/prod-us-inputs.sha256"
@@ -352,4 +371,4 @@ stages:
                     TF_IN_AUTOMATION: 'true'
                     TARGET_ENVIRONMENT: ${{ parameters.targetEnvironment }}
                     ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
-                      PROD_US_TF_INPUTS_S3_URI: $(PROD_US_TF_INPUTS_S3_URI)
+                      PROD_US_TF_INPUTS_S3_URI: $(resolvedProdUsTfInputsS3Uri)
