@@ -127,9 +127,13 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "reporting" {
 }
 
 resource "aws_signer_signing_profile" "lambda" {
-  name        = "BTFSD_PROD_US"
+  name        = "BTSGSD_PROD_US"
   platform_id = "AWSLambda-SHA384-ECDSA"
-  tags        = merge(var.tags, { Name = "BTFSD_PROD_US" })
+  tags        = merge(var.tags, { Name = "BTSGSD_PROD_US" })
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_lambda_code_signing_config" "lambda" {

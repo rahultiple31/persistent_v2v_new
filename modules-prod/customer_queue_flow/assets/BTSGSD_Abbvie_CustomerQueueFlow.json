@@ -151,7 +151,7 @@
         "parameters": {
           "LexV2Bot": {
             "AliasArn": {
-              "displayName": "BTSGSD-SSO-US-DEV",
+              "displayName": "BTSGSD-SSO-US-PROD",
               "useLexBotDropdown": true,
               "lexV2BotName": "BTSGSD-SSO-US-customerQueueFlowBot"
             }
@@ -170,7 +170,7 @@
         },
         "useLexBotDropdown": true,
         "lexV2BotName": "BTSGSD-SSO-US-customerQueueFlowBot",
-        "lexV2BotAliasName": "BTSGSD-SSO-US-DEV",
+        "lexV2BotAliasName": "BTSGSD-SSO-US-PROD",
         "conditionMetadata": [
           {
             "id": "d1a256a3-d1b3-4469-99d0-759ffaa3abe2",
@@ -236,7 +236,7 @@
         "parameters": {
           "LexV2Bot": {
             "AliasArn": {
-              "displayName": "BTSGSD-SSO-US-DEV",
+              "displayName": "BTSGSD-SSO-US-PROD",
               "useLexBotDropdown": true,
               "lexV2BotName": "BTSGSD-SSO-US-yesNo"
             }
@@ -256,7 +256,7 @@
         },
         "useLexBotDropdown": true,
         "lexV2BotName": "BTSGSD-SSO-US-yesNo",
-        "lexV2BotAliasName": "BTSGSD-SSO-US-DEV",
+        "lexV2BotAliasName": "BTSGSD-SSO-US-PROD",
         "conditionMetadata": [
           {
             "id": "c9d6320d-ad49-44f1-83f2-d387a2b03e5e",
@@ -349,13 +349,13 @@
         },
         "parameters": {
           "FlowModuleId": {
-            "displayName": "VMX3_Main_VM_Module_btsgsd-dev-us-east-1",
+            "displayName": "VMX3_Main_VM_Module_btsgsd-prod-us-east-1",
             "Alias": {
               "displayName": "$LATEST"
             }
           }
         },
-        "contactFlowModuleName": "VMX3_Main_VM_Module_btsgsd-dev-us-east-1"
+        "contactFlowModuleName": "VMX3_Main_VM_Module_btsgsd-prod-us-east-1"
       },
       "Hold  Announcement": {
         "position": {
@@ -467,7 +467,7 @@
         "parameters": {
           "LexV2Bot": {
             "AliasArn": {
-              "displayName": "BTSGSD-SSO-US-DEV",
+              "displayName": "BTSGSD-SSO-US-PROD",
               "useLexBotDropdown": true,
               "lexV2BotName": "BTSGSD-SSO-US-yesNo"
             }
@@ -487,7 +487,7 @@
         },
         "useLexBotDropdown": true,
         "lexV2BotName": "BTSGSD-SSO-US-yesNo",
-        "lexV2BotAliasName": "BTSGSD-SSO-US-DEV",
+        "lexV2BotAliasName": "BTSGSD-SSO-US-PROD",
         "conditionMetadata": [
           {
             "id": "24e7b465-8bb0-4d15-9199-755d61cec904",

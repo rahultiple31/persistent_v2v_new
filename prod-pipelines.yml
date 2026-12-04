@@ -53,12 +53,12 @@ parameters:
       - lex_yesno_bot
       - monitoring
       - outbound_whisper_flow
-      - s3_v2v
+      - s3_prod
       - silence_guard-prod
-      - ssm_v2v
+      - ssm_prod
       - support_agent_tools
-      - v2v_connect_data_tables
-      - v2v_foundation
+      - prod_connect_data_tables
+      - prod_foundation
       - views_lambda
       - voicemail
 
@@ -127,9 +127,9 @@ stages:
                   btsgsd_support_agent|support_agent_tools)
                     target_args+=("-target=module.btsgsd_support_agent_tools_access")
                     ;;
-                  v2v_foundation)
+                  prod_foundation)
                     target_args+=(
-                      "-target=module.v2v_foundation"
+                      "-target=module.prod_foundation"
                       "-target=aws_vpc_security_group_egress_rule.lambda_core_endpoints"
                       "-target=aws_vpc_security_group_egress_rule.lambda_core_gateway"
                       "-target=aws_vpc_security_group_egress_rule.lambda_internet_https"
@@ -196,7 +196,34 @@ stages:
 
                 aws s3 sync "$PROD_US_TF_INPUTS_S3_URI" .prod-inputs/ --only-show-errors
                 test -s .prod-inputs/prod-us.tfvars.json
-                input_args+=("-var-file=.prod-inputs/prod-us.tfvars.json")
+                # Accept the previous input names in the S3 bundle during the rename.
+                terraform_input_file="$(mktemp --suffix=.tfvars.json)"
+                trap 'rm -f -- "$terraform_input_file"' EXIT
+                python3 - .prod-inputs/prod-us.tfvars.json "$terraform_input_file" <<'PY'
+              import json
+              import sys
+              from pathlib import Path
+
+
+              def rename_key(values, old_name, new_name):
+                  if old_name in values:
+                      old_value = values.pop(old_name)
+                      if new_name in values and values[new_name] != old_value:
+                          raise SystemExit(f"Conflicting Terraform input keys: {old_name} and {new_name}")
+                      values[new_name] = old_value
+
+
+              source, destination = map(Path, sys.argv[1:])
+              inputs = json.loads(source.read_text(encoding="utf-8"))
+              rename_key(inputs, "prod_us_v2v", "prod_us_prod")
+              rename_key(inputs, "prod_us_v2v_network", "prod_us_prod_network")
+              rename_key(inputs, "v2v_runtime_settings", "prod_runtime_settings")
+              runtime_settings = inputs.get("prod_runtime_settings")
+              if isinstance(runtime_settings, dict):
+                  rename_key(runtime_settings, "v2v_dist_path", "prod_dist_path")
+              destination.write_text(json.dumps(inputs), encoding="utf-8")
+              PY
+                input_args+=("-var-file=$terraform_input_file")
                 (cd .prod-inputs && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) \
                   > "$PLAN_ARTIFACT_DIR/prod-us-inputs.sha256"
               fi

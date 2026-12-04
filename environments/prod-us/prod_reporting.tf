@@ -5,12 +5,12 @@ module "lambda-ctr-survey" {
   providers = {
     aws = aws.us_east_1
   }
-  lambda_vpc              = local.v2v_lambda_vpc
-  otel_layer_arn          = var.prod_us_v2v.otel_layer_arn
-  connect_instance_alias  = local.v2v_instance_alias
-  common_tags             = local.v2v_tags
-  code_signing_config_arn = local.v2v_code_signing_arn
-  environment_variables   = { S3_BUCKET = local.v2v_reporting_bucket, S3_PREFIX = "daily/survey/NORAM", S3_KMS_KEY_ARN = local.v2v_reporting_kms_arn, LOG_LEVEL = "INFO" }
+  lambda_vpc              = local.prod_lambda_vpc
+  otel_layer_arn          = var.prod_us_prod.otel_layer_arn
+  connect_instance_alias  = local.prod_instance_alias
+  common_tags             = local.prod_tags
+  code_signing_config_arn = local.prod_code_signing_arn
+  environment_variables   = { S3_BUCKET = local.prod_reporting_bucket, S3_PREFIX = "daily/survey/NORAM", S3_KMS_KEY_ARN = local.prod_reporting_kms_arn, LOG_LEVEL = "INFO" }
   depends_on              = [module.connect_us_east_1]
 }
 
@@ -21,12 +21,12 @@ module "lambda-connect-daily-ctr-export" {
   providers = {
     aws = aws.us_east_1
   }
-  lambda_vpc              = local.v2v_lambda_vpc
-  otel_layer_arn          = var.prod_us_v2v.otel_layer_arn
-  connect_instance_alias  = local.v2v_instance_alias
-  common_tags             = local.v2v_tags
-  code_signing_config_arn = local.v2v_code_signing_arn
-  s3_bucket_name          = local.v2v_reporting_bucket
+  lambda_vpc              = local.prod_lambda_vpc
+  otel_layer_arn          = var.prod_us_prod.otel_layer_arn
+  connect_instance_alias  = local.prod_instance_alias
+  common_tags             = local.prod_tags
+  code_signing_config_arn = local.prod_code_signing_arn
+  s3_bucket_name          = local.prod_reporting_bucket
   deployment_area         = "NORAM"
   depends_on              = [module.connect_us_east_1]
 }
@@ -39,10 +39,10 @@ module "lambda-connect-daily-ctr-consolidation" {
     aws = aws.us_east_1
   }
 
-  code_signing_config_arn = local.v2v_code_signing_arn
-  lambda_vpc              = local.v2v_lambda_vpc
-  bucket_name             = local.v2v_reporting_bucket
-  expected_regions        = var.prod_us_v2v.report_source_regions
+  code_signing_config_arn = local.prod_code_signing_arn
+  lambda_vpc              = local.prod_lambda_vpc
+  bucket_name             = local.prod_reporting_bucket
+  expected_regions        = var.prod_us_prod.report_source_regions
 }
 
 module "iam-ctr" {
@@ -52,10 +52,10 @@ module "iam-ctr" {
   providers = {
     aws = aws.us_east_1
   }
-  reporting_bucket_arn  = module.v2v_foundation.resources.reporting_bucket_arn
-  reporting_kms_key_arn = local.v2v_reporting_kms_arn
+  reporting_bucket_arn  = module.prod_foundation.resources.reporting_bucket_arn
+  reporting_kms_key_arn = local.prod_reporting_kms_arn
   depends_on            = [module.lambda-ctr-survey, module.lambda-connect-daily-ctr-export]
-  role_names            = toset(["${local.v2v_name_prefix}-CTR-Survey-lambda-role", "${local.v2v_name_prefix}-connect-daily-ctr-export-lambda-role"])
+  role_names            = toset(["${local.prod_name_prefix}-CTR-Survey-lambda-role", "${local.prod_name_prefix}-connect-daily-ctr-export-lambda-role"])
 }
 
 module "monitoring" {
@@ -66,14 +66,14 @@ module "monitoring" {
     aws = aws.us_east_1
   }
 
-  topic_name             = "${local.v2v_name_prefix}-alerts"
-  alert_email_addresses  = var.prod_us_v2v.monitoring_alert_email_addresses
-  connect_instance_alias = local.v2v_instance_alias
-  gateway_stack_name     = "${local.v2v_name_prefix}-AgentCore-DefaultGateway"
+  topic_name             = "${local.prod_name_prefix}-alerts"
+  alert_email_addresses  = var.prod_us_prod.monitoring_alert_email_addresses
+  connect_instance_alias = local.prod_instance_alias
+  gateway_stack_name     = "${local.prod_name_prefix}-AgentCore-DefaultGateway"
   lambda_alarms          = local.monitoring_lambda_alarms
   contact_flow_alarms    = local.monitoring_contact_flow_alarms
   queue_alarms           = local.monitoring_queue_alarms
-  tags                   = merge(local.v2v_tags, local.monitoring_alarm_tags)
+  tags                   = merge(local.prod_tags, local.monitoring_alarm_tags)
   depends_on             = [module.agentcore_gateway, module.connect_resources, module.btsgsd-Main-IB-Flow, module.voicemail, module.lex_bot, module.lambda-ctr-survey, module.lambda-connect-daily-ctr-export, module.lambda-connect-daily-ctr-consolidation, module.BTSGSD-PROD-US-SNOW, module.BTSGSD-PROD-US-ServiceNow_Interaction, module.BTSGSD-PROD-US-Nextthink_Handoff, module.views_lambda, module.iam-ctr]
 }
 
@@ -109,11 +109,11 @@ locals {
     "BTSGSD-PROD-US-Views"        = { alarm_label = "AbbVie_Views" }
   }
   monitoring_queue_alarms = {
-    "BTSGSD-PROD-LATAM-MAIN-QUEUE"    = { alarm_label = "BTSGSD-PROD-SSO-LATAM-MAIN-QUEUE" }
-    "BTSGSD-PROD-LATAM-OUT-QUEUE"     = { alarm_label = "BTSGSD-PROD-SSO-LATAM-OUT-QUEUE" }
-    (var.prod_us_v2v.main_queue_name) = { alarm_label = "BTSGSD-PROD-SSO-US-MAIN-QUEUE-SPACE" }
-    "BTSGSD-PROD-US-MAIN-QUEUE"       = { alarm_label = "BTSGSD-PROD-SSO-US-MAIN-QUEUE" }
-    "BTSGSD-PROD-US-OUT-QUEUE"        = { alarm_label = "BTSGSD-PROD-SSO-US-OUT-QUEUE" }
-    "BTSGSD-PROD-US-VM-QUEUE"         = { alarm_label = "BTSGSD-PROD-SSO-US-VM-QUEUE" }
+    "BTSGSD-PROD-LATAM-MAIN-QUEUE"     = { alarm_label = "BTSGSD-PROD-SSO-LATAM-MAIN-QUEUE" }
+    "BTSGSD-PROD-LATAM-OUT-QUEUE"      = { alarm_label = "BTSGSD-PROD-SSO-LATAM-OUT-QUEUE" }
+    (var.prod_us_prod.main_queue_name) = { alarm_label = "BTSGSD-PROD-SSO-US-MAIN-QUEUE-SPACE" }
+    "BTSGSD-PROD-US-MAIN-QUEUE"        = { alarm_label = "BTSGSD-PROD-SSO-US-MAIN-QUEUE" }
+    "BTSGSD-PROD-US-OUT-QUEUE"         = { alarm_label = "BTSGSD-PROD-SSO-US-OUT-QUEUE" }
+    "BTSGSD-PROD-US-VM-QUEUE"          = { alarm_label = "BTSGSD-PROD-SSO-US-VM-QUEUE" }
   }
 }

@@ -19,8 +19,8 @@ locals {
 
   prod_us_connect_tables = {
     customer_number = {
-      name            = "${local.v2v_name_prefix}-CustomerNumberDataTable"
-      stack_name      = "${local.v2v_name_prefix}-CustomerNumberDataTable"
+      name            = "${local.prod_name_prefix}-CustomerNumberDataTable"
+      stack_name      = "${local.prod_name_prefix}-CustomerNumberDataTable"
       logical_id      = "CustomerNumberTable"
       description     = "Language and greeting configuration by dialed phone number."
       primary_columns = ["system_phonenumber"]
@@ -28,8 +28,8 @@ locals {
       csv_path        = var.prod_us_connect_table_csv_paths.customer_number
     }
     routing = {
-      name            = "${local.v2v_name_prefix}-BTSGSD-CustomerNumber"
-      stack_name      = "${local.v2v_name_prefix}-BTS-GSD-CustomerNumber"
+      name            = "${local.prod_name_prefix}-BTSGSD-CustomerNumber"
+      stack_name      = "${local.prod_name_prefix}-BTS-GSD-CustomerNumber"
       logical_id      = "CustomerNumberTable"
       description     = "Routing configuration by country and system phone number."
       primary_columns = ["country", "system_phonenumber"]
@@ -37,8 +37,8 @@ locals {
       csv_path        = var.prod_us_connect_table_csv_paths.routing
     }
     blocker = {
-      name            = "${local.v2v_name_prefix}-TopLevelBlockerMessage"
-      stack_name      = "${local.v2v_name_prefix}-TopLevelBlockerMessage"
+      name            = "${local.prod_name_prefix}-TopLevelBlockerMessage"
+      stack_name      = "${local.prod_name_prefix}-TopLevelBlockerMessage"
       logical_id      = "TopLevelBlockerTable"
       description     = "Top-level blocker message by system phone number."
       primary_columns = ["system_phonenumber"]
@@ -48,7 +48,12 @@ locals {
   }
 }
 
-module "v2v_connect_data_tables" {
+moved {
+  from = module.v2v_connect_data_tables
+  to   = module.prod_connect_data_tables
+}
+
+module "prod_connect_data_tables" {
   for_each = local.prod_us_connect_tables
   source   = "../../modules-prod/v2v-connect-data-table"
 
@@ -64,13 +69,13 @@ module "v2v_connect_data_tables" {
   csv_content     = file(each.value.csv_path)
   primary_columns = each.value.primary_columns
   phone_columns   = each.value.phone_columns
-  tags            = local.v2v_tags
+  tags            = local.prod_tags
 }
 
-output "v2v_connect_table_ids" {
+output "prod_connect_table_ids" {
   description = "Identifiers for the retained production tables and existing survey table."
   value = merge(
-    { for key, table in module.v2v_connect_data_tables : key => table.id },
+    { for key, table in module.prod_connect_data_tables : key => table.id },
     { survey = element(reverse(split("/", var.prod_us_existing_survey_table_arn)), 0) }
   )
 

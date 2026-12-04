@@ -23,6 +23,12 @@ variable "gateway_id" {
   type = string
 }
 
+variable "tool_ids" {
+  description = "MCP tool IDs from the SupportAgent tool configuration."
+  type        = list(string)
+  nullable    = false
+}
+
 variable "support_agent" {
   description = "The Terraform-managed SupportAgent (module.btsgsd_support_agent outputs)."
   type = object({
@@ -32,10 +38,9 @@ variable "support_agent" {
   })
 }
 
-
-
 locals {
-  grant_script = abspath("${path.module}/../connect_ai_agent/grant_admin_mcp_tools.py")
+  grant_script   = abspath("${path.module}/../connect_ai_agent/grant_admin_mcp_tools.py")
+  tool_id_prefix = "gateway_${var.gateway_id}__"
 
   # Strip any :$LATEST qualifier; the version ARN comes from the published version.
   support_agent_arn = trimsuffix(var.support_agent.agent_arn, ":$LATEST")
@@ -44,12 +49,7 @@ locals {
     connect_instance_arn = var.connect_instance_arn
     aws_profile          = ""
     namespace            = var.gateway_id
-
-    tool_names = [
-      "BTSGSD-PROD-US-nexthink-handoff___handoff",
-      "BTSGSD-PROD-US-snow-interaction___Interaction__Interaction",
-      "BTSGSD-PROD-US-snow-userlookup___UserLookUp___UserLookUp",
-    ]
+    tool_names           = sort([for tool_id in var.tool_ids : trimprefix(tool_id, local.tool_id_prefix)])
 
     agent_arns = [
       local.support_agent_arn,
@@ -78,6 +78,13 @@ resource "terraform_data" "admin_mcp_access" {
   }
 
   lifecycle {
+    precondition {
+      condition = length(var.tool_ids) > 0 && alltrue([
+        for tool_id in var.tool_ids : startswith(tool_id, local.tool_id_prefix) && tool_id != local.tool_id_prefix
+      ])
+      error_message = "SupportAgent tool IDs must identify tools in the selected MCP gateway."
+    }
+
     precondition {
       condition     = var.support_agent.connect_instance_arn == var.connect_instance_arn
       error_message = "The SupportAgent must belong to the selected V2V Connect instance."

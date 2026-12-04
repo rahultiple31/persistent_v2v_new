@@ -1,5 +1,5 @@
 
-variable "prod_us_v2v" {
+variable "prod_us_prod" {
   description = "US production infrastructure references and production contact-center settings."
   type = object({
     connect_url = string
@@ -59,7 +59,7 @@ variable "prod_us_v2v" {
 
   validation {
     condition = alltrue([
-      for name in [var.prod_us_v2v.servicenow_secret_name, var.prod_us_v2v.nexthink_secret_name] :
+      for name in [var.prod_us_prod.servicenow_secret_name, var.prod_us_prod.nexthink_secret_name] :
       length(trimspace(name)) > 0 && !contains([
         "servicenow/stage",
         "servicenow/details",
@@ -71,17 +71,17 @@ variable "prod_us_v2v" {
   }
 
   validation {
-    condition     = can(regex("^arn:aws:lambda:us-east-1:[0-9]{12}:layer:[A-Za-z0-9_-]+:[0-9]+$", var.prod_us_v2v.otel_layer_arn))
+    condition     = can(regex("^arn:aws:lambda:us-east-1:[0-9]{12}:layer:[A-Za-z0-9_-]+:[0-9]+$", var.prod_us_prod.otel_layer_arn))
     error_message = "The OTEL layer must have a versioned Lambda layer ARN in us-east-1."
   }
 
   validation {
-    condition     = var.prod_us_v2v.bedrock_region == "us-east-1"
+    condition     = var.prod_us_prod.bedrock_region == "us-east-1"
     error_message = "The prod-us Bedrock region must be us-east-1."
   }
 }
 
-variable "v2v_runtime_settings" {
+variable "prod_runtime_settings" {
   description = "Optional production runtime overrides for the existing V2V integrations."
   type = object({
     python_executable                           = optional(string, "python3")
@@ -97,54 +97,69 @@ variable "v2v_runtime_settings" {
     sso_provider_name                           = optional(string, "EntraID")
     csp_enforced                                = optional(bool, false)
     translation_enabled                         = optional(bool, true)
-    v2v_dist_path                               = optional(string)
+    prod_dist_path                              = optional(string)
   })
   default = {}
 }
 
 locals {
-  v2v_instance_id     = module.connect_us_east_1[0].instance_id
-  v2v_instance_alias  = lower(replace("${var.contact_center_alias}-${var.environment}-us-east-1", "_", "-"))
-  v2v_survey_table_id = element(reverse(split("/", var.prod_us_existing_survey_table_arn)), 0)
+  prod_instance_id     = module.connect_us_east_1[0].instance_id
+  prod_instance_alias  = lower(replace("${var.contact_center_alias}-${var.environment}-us-east-1", "_", "-"))
+  prod_survey_table_id = element(reverse(split("/", var.prod_us_existing_survey_table_arn)), 0)
 
-  v2v_code_signing_arn  = module.v2v_foundation.resources.code_signing_config_arn
-  v2v_reporting_bucket  = module.v2v_foundation.resources.reporting_bucket_name
-  v2v_reporting_kms_arn = module.v2v_foundation.resources.reporting_kms_key_arn
+  prod_code_signing_arn  = module.prod_foundation.resources.code_signing_config_arn
+  prod_reporting_bucket  = module.prod_foundation.resources.reporting_bucket_name
+  prod_reporting_kms_arn = module.prod_foundation.resources.reporting_kms_key_arn
 
-  v2v_assistant_id     = aws_cloudformation_stack.prod_ai_domain[0].outputs["AssistantId"]
-  v2v_assistant_arn    = aws_cloudformation_stack.prod_ai_domain[0].outputs["AssistantArn"]
-  v2v_agent_source_arn = "${replace(local.v2v_assistant_arn, ":assistant/", ":ai-agent/")}/*"
+  prod_assistant_id     = aws_cloudformation_stack.prod_ai_domain[0].outputs["AssistantId"]
+  prod_assistant_arn    = aws_cloudformation_stack.prod_ai_domain[0].outputs["AssistantArn"]
+  prod_agent_source_arn = "${replace(local.prod_assistant_arn, ":assistant/", ":ai-agent/")}/*"
 
-  v2v_lambda_vpc = {
-    subnet_ids = var.prod_us_v2v.subnet_ids
+  prod_lambda_vpc = {
+    subnet_ids = var.prod_us_prod.subnet_ids
     security_group_ids = concat(
-      var.prod_us_v2v.additional_security_group_ids,
+      var.prod_us_prod.additional_security_group_ids,
       [local.lambda_core_group_id],
     )
   }
 
+  queue_flow_dependency_name_aliases = {
+    "VMX3_Main_VM_Module_abbvie-sd-contactcenter-dev-us" = "VMX3_Main_VM_Module_abbvie-sd-contactcenter-prod-us"
+    "VMX3_Main_VM_Module_btsgsd-dev-us-east-1"           = "VMX3_Main_VM_Module_btsgsd-prod-us-east-1"
+    "BTSGSD-SSO-US-DEV"                                  = "BTSGSD-SSO-US-PROD"
+  }
+  queue_flow_dependency_overrides = coalesce(var.prod_us_prod.queue_flow_dependency_names, tomap({}))
+
   connect_flow_settings = {
     instance_arn          = local.prod_us_connect_instance_arn
     expected_instance_arn = local.prod_us_connect_instance_arn
-    tags                  = local.v2v_tags
-    dependency_names = merge({
-      "VMX3_Main_VM_Module_abbvie-sd-contactcenter-dev-us"                                                                              = "${local.v2v_name_prefix}-VMX3_Main_VM_Module"
-      "VMX3_Main_VM_Module_btsgsd-dev-us-east-1"                                                                                        = "${local.v2v_name_prefix}-VMX3_Main_VM_Module"
-      "BTSGSD-Survey-DataTable"                                                                                                         = var.prod_us_v2v.survey_table_name
-      "BTSGSD-SSO-US-customerQueueFlowBot"                                                                                              = "${local.v2v_name_prefix}-customerQueueFlowBot"
-      "BTSGSD-SSO-US-yesNo"                                                                                                             = "${local.v2v_name_prefix}-yesNo"
-      "BTSGSD-SSO-US-DEV"                                                                                                               = "${local.v2v_name_prefix}-PROD"
-      "arn:aws:connect:us-east-1:518902362956:instance/c227a737-3e4f-4c64-8397-2d37e318801d/queue/e9ba99c6-d9ef-4d55-bf3b-430d157f243e" = "BTSGSD-PROD-LATAM-OUT-QUEUE"
-      "arn:aws:connect:us-east-1:518902362956:instance/c227a737-3e4f-4c64-8397-2d37e318801d/queue/760ccee0-a0d8-4218-b990-63af0fa85a72" = "${local.v2v_name_prefix}-OUT-QUEUE"
-    }, var.prod_us_v2v.queue_flow_dependency_names)
-    python_executable = var.v2v_runtime_settings.python_executable
+    tags                  = local.prod_tags
+    dependency_names = merge(
+      {
+        "VMX3_Main_VM_Module_abbvie-sd-contactcenter-prod-us"                                                                             = "${local.prod_name_prefix}-VMX3_Main_VM_Module"
+        "VMX3_Main_VM_Module_btsgsd-prod-us-east-1"                                                                                       = "${local.prod_name_prefix}-VMX3_Main_VM_Module"
+        "BTSGSD-Survey-DataTable"                                                                                                         = var.prod_us_prod.survey_table_name
+        "BTSGSD-SSO-US-customerQueueFlowBot"                                                                                              = "${local.prod_name_prefix}-customerQueueFlowBot"
+        "BTSGSD-SSO-US-yesNo"                                                                                                             = "${local.prod_name_prefix}-yesNo"
+        "BTSGSD-SSO-US-PROD"                                                                                                              = "${local.prod_name_prefix}-PROD"
+        "arn:aws:connect:us-east-1:518902362956:instance/c227a737-3e4f-4c64-8397-2d37e318801d/queue/e9ba99c6-d9ef-4d55-bf3b-430d157f243e" = "BTSGSD-PROD-LATAM-OUT-QUEUE"
+        "arn:aws:connect:us-east-1:518902362956:instance/c227a737-3e4f-4c64-8397-2d37e318801d/queue/760ccee0-a0d8-4218-b990-63af0fa85a72" = "${local.prod_name_prefix}-OUT-QUEUE"
+      },
+      {
+        for name, override in local.queue_flow_dependency_overrides :
+        local.queue_flow_dependency_name_aliases[name] => override
+        if contains(keys(local.queue_flow_dependency_name_aliases), name)
+      },
+      local.queue_flow_dependency_overrides,
+    )
+    python_executable = var.prod_runtime_settings.python_executable
   }
   imported_flow_settings = merge(local.connect_flow_settings, {
-    tags = merge(local.v2v_tags, { Service = var.connect_name_suffix })
+    tags = merge(local.prod_tags, { Service = var.connect_name_suffix })
   })
 
   it_support_bot = {
-    name       = "${local.v2v_name_prefix}-IT-Support_Agent"
+    name       = "${local.prod_name_prefix}-IT-Support_Agent"
     alias_name = "btsgsd-alias-prod-sso"
   }
   main_ib_it_support_bot_alias_arn = data.external.prod_it_support_alias.result.alias_arn
@@ -155,24 +170,24 @@ locals {
     userPoolId                = ""
     userPoolWebClientId       = ""
     cognitoDomainURL          = ""
-    connectInstanceURL        = var.prod_us_v2v.connect_url
+    connectInstanceURL        = var.prod_us_prod.connect_url
     connectInstanceRegion     = "us-east-1"
     transcribeRegion          = "us-east-1"
     translateRegion           = "us-east-1"
     pollyRegion               = "us-east-1"
-    bedrockRegion             = var.prod_us_v2v.bedrock_region
+    bedrockRegion             = var.prod_us_prod.bedrock_region
     novaSonicModelId          = "amazon.nova-2-sonic-v1:0"
-    translationEnabled        = tostring(var.v2v_runtime_settings.translation_enabled)
+    translationEnabled        = tostring(var.prod_runtime_settings.translation_enabled)
     proxyEnabled              = "false"
-    ssoProviderName           = var.v2v_runtime_settings.sso_enabled ? var.v2v_runtime_settings.sso_provider_name : "not-defined"
+    ssoProviderName           = var.prod_runtime_settings.sso_enabled ? var.prod_runtime_settings.sso_provider_name : "not-defined"
     refreshTokenValidityHours = "12"
   }
 
   ssm_parameters = {
-    cognitoDomainPrefix   = lower(local.v2v_name_prefix)
-    cognitoCallbackUrls   = join(",", var.prod_us_v2v.cognito_callback_urls)
-    cognitoLogoutUrls     = join(",", var.prod_us_v2v.cognito_logout_urls)
-    connectInstanceURL    = var.prod_us_v2v.connect_url
+    cognitoDomainPrefix   = lower(local.prod_name_prefix)
+    cognitoCallbackUrls   = join(",", var.prod_us_prod.cognito_callback_urls)
+    cognitoLogoutUrls     = join(",", var.prod_us_prod.cognito_logout_urls)
+    connectInstanceURL    = var.prod_us_prod.connect_url
     connectInstanceRegion = local.frontend_config.connectInstanceRegion
     transcribeRegion      = local.frontend_config.transcribeRegion
     translateRegion       = local.frontend_config.translateRegion
@@ -180,13 +195,13 @@ locals {
     bedrockRegion         = local.frontend_config.bedrockRegion
     novaSonicModelId      = local.frontend_config.novaSonicModelId
     translationEnabled    = local.frontend_config.translationEnabled
-    ssoEnabled            = tostring(var.v2v_runtime_settings.sso_enabled)
-    ssoProviderName       = var.v2v_runtime_settings.sso_provider_name
-    cspEnforced           = tostring(var.v2v_runtime_settings.csp_enforced)
+    ssoEnabled            = tostring(var.prod_runtime_settings.sso_enabled)
+    ssoProviderName       = var.prod_runtime_settings.sso_provider_name
+    cspEnforced           = tostring(var.prod_runtime_settings.csp_enforced)
   }
 }
 
-data "archive_file" "v2v_lambda" {
+data "archive_file" "prod_lambda" {
   for_each = toset(["queue-metrics", "queue-callback", "yesno"])
 
   type        = "zip"
@@ -194,13 +209,13 @@ data "archive_file" "v2v_lambda" {
   output_path = "${path.module}/metadata/${each.key}/lambda_function.zip"
 }
 
-data "aws_security_group" "v2v_lambda_core" {
+data "aws_security_group" "prod_lambda_core" {
   provider = aws.us_east_1
   id       = local.lambda_core_group_id
 }
 
 data "external" "prod_it_support_alias" {
-  program = [var.v2v_runtime_settings.python_executable, "${path.module}/../../scripts/resolve-lex-bot-alias.py"]
+  program = [var.prod_runtime_settings.python_executable, "${path.module}/../../scripts/resolve-lex-bot-alias.py"]
 
   query = {
     bot_name   = local.it_support_bot.name

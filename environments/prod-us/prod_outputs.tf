@@ -1,5 +1,5 @@
 
-output "v2v_connect" {
+output "prod_connect" {
   description = "Retained production Connect flows, queues, views, and external voicemail quick connect."
   value = {
     main_inbound_flow_arn     = module.btsgsd-Main-IB-Flow[0].flow_arn
@@ -19,7 +19,7 @@ output "v2v_connect" {
   }
 }
 
-output "v2v_lex" {
+output "prod_lex" {
   description = "Production Lex aliases associated with the target Connect instance."
   value = {
     support_alias_arn        = local.main_ib_it_support_bot_alias_arn
@@ -28,28 +28,28 @@ output "v2v_lex" {
   }
 }
 
-output "v2v_ai" {
+output "prod_ai" {
   description = "Production AI assistant, SupportAgent, and AgentCore integration."
   value = {
-    assistant_arn     = local.v2v_assistant_arn
+    assistant_arn     = local.prod_assistant_arn
     support_agent_arn = module.btsgsd_support_agent[0].agent_arn
     gateway           = module.agentcore_gateway[0].deployment
     integration       = module.connect_Integrations[0].deployment
   }
 }
 
-output "v2v_application" {
+output "prod_application" {
   description = "Production application bucket, logs bucket, settings, and inference Region."
   value = {
-    bucket         = module.s3_v2v[0].v2v_bucket_name
-    log_bucket     = module.s3_v2v[0].v2v_log_bucket_name
-    parameters     = module.ssm_v2v[0].parameter_names
+    bucket         = module.s3_prod[0].v2v_bucket_name
+    log_bucket     = module.s3_prod[0].v2v_log_bucket_name
+    parameters     = module.ssm_prod[0].parameter_names
     connect_region = local.frontend_config.connectInstanceRegion
     bedrock_region = local.frontend_config.bedrockRegion
   }
 }
 
-output "v2v_lambda_functions" {
+output "prod_lambda_functions" {
   description = "Production V2V Lambda invocations and scheduled reporting functions."
   value = merge({
     session_attributes = module.BTSGSD-PROD-US-UpdateSessionAttributes[0].lambda_arn

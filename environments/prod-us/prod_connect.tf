@@ -6,16 +6,16 @@ module "connect_queue" {
     aws = aws.us_east_1
   }
 
-  instance_alias           = local.v2v_instance_alias
-  queue_name               = var.prod_us_v2v.main_queue_name
-  outbound_phone_number_id = var.prod_us_v2v.outbound_phone_number_id
+  instance_alias           = local.prod_instance_alias
+  queue_name               = var.prod_us_prod.main_queue_name
+  outbound_phone_number_id = var.prod_us_prod.outbound_phone_number_id
   outbound_flow_name       = "Default outbound"
 
-  tags = merge(local.v2v_tags, {
+  tags = merge(local.prod_tags, {
     Env = "Prod"
     Org = "btsgsd"
   })
-  help_desk_phone_numbers = var.prod_us_v2v.help_desk_phone_numbers
+  help_desk_phone_numbers = var.prod_us_prod.help_desk_phone_numbers
   depends_on              = [module.connect_us_east_1]
 }
 
@@ -28,23 +28,23 @@ module "connect_resources" {
     awscc = awscc.us_east_1
   }
 
-  instance_id  = local.v2v_instance_id
+  instance_id  = local.prod_instance_id
   instance_arn = local.prod_us_connect_instance_arn
 
   # Created by the connect deployment group (separate state); supplied by ID.
   connect_queue_queue_id      = module.connect_queue[0].queue_id
-  outbound_flow_id            = element(reverse(split("/", var.prod_us_v2v.outbound_whisper_flow_arn)), 0)
+  outbound_flow_id            = element(reverse(split("/", var.prod_us_prod.outbound_whisper_flow_arn)), 0)
   quick_connect_flow_id       = module.agent_to_agent_transfer_flow[0].flow_id
   help_desk_quick_connect_ids = values(module.connect_queue[0].quick_connect_ids)
 
-  outbound_caller_id_number_id    = var.prod_us_v2v.outbound_phone_number_id
-  moh_30sec_prompt_s3_uri         = var.prod_us_v2v.moh_prompt_s3_uri
-  tags                            = local.v2v_tags
+  outbound_caller_id_number_id    = var.prod_us_prod.outbound_phone_number_id
+  moh_30sec_prompt_s3_uri         = var.prod_us_prod.moh_prompt_s3_uri
+  tags                            = local.prod_tags
   name_prefix                     = "BTSGSD-PROD"
-  users                           = var.prod_us_v2v.users
-  quick_connect_mahendra_username = var.prod_us_v2v.quick_connect_usernames.mahendra
-  quick_connect_smita_username    = var.prod_us_v2v.quick_connect_usernames.smita
-  quick_connect_govind_username   = var.prod_us_v2v.quick_connect_usernames.govind
+  users                           = var.prod_us_prod.users
+  quick_connect_mahendra_username = var.prod_us_prod.quick_connect_usernames.mahendra
+  quick_connect_smita_username    = var.prod_us_prod.quick_connect_usernames.smita
+  quick_connect_govind_username   = var.prod_us_prod.quick_connect_usernames.govind
   depends_on                      = [terraform_data.prod_connect_dependencies]
 }
 
@@ -57,9 +57,9 @@ module "external_vms" {
     aws = aws.us_east_1
   }
 
-  instance_name            = local.v2v_instance_alias
+  instance_name            = local.prod_instance_alias
   external_vm_name         = "External VMs"
-  external_vm_phone_number = var.prod_us_v2v.external_voicemail_number
+  external_vm_phone_number = var.prod_us_prod.external_voicemail_number
   depends_on               = [module.connect_us_east_1]
 }
 
@@ -74,7 +74,7 @@ module "connect_views" {
   connect_instance_arn = local.prod_us_connect_instance_arn
   view_name            = "BTSGSD-PROD-US-Customer Details"
   view_template        = file("${path.module}/metadata/views/customer_details.json")
-  common_tags          = local.v2v_tags
+  common_tags          = local.prod_tags
 }
 
 module "abbvie_views" {
@@ -89,7 +89,7 @@ module "abbvie_views" {
   customer_details_view_arn     = module.connect_views[0].view_latest_arn
   customer_information_view_arn = "${awscc_connect_view.customer_information[0].view_arn}:$LATEST"
 
-  common_tags      = local.v2v_tags
+  common_tags      = local.prod_tags
   views_lambda_arn = module.views_lambda[0].function_arn
 }
 
@@ -103,7 +103,7 @@ module "aiagent_survey_flow" {
   }
 
   settings = merge(local.connect_flow_settings, {
-    survey_data_table_id     = local.v2v_survey_table_id
+    survey_data_table_id     = local.prod_survey_table_id
     timestamper_lambda_arn   = module.voicemail[0].timestamper_lambda_arn
     voicemail_flow_module_id = module.voicemail[0].flow_module.id
     yesno_bot_alias_arn      = module.lex_yesno_bot[0].connect_bot_alias_arn
@@ -120,7 +120,7 @@ module "agent_to_agent_transfer_flow" {
   }
 
   settings = merge(local.imported_flow_settings, {
-    transfer_customer_queue_flow_arn = var.prod_us_v2v.transfer_customer_queue_flow_arn
+    transfer_customer_queue_flow_arn = var.prod_us_prod.transfer_customer_queue_flow_arn
   })
 
   depends_on = [terraform_data.prod_connect_dependencies]
@@ -148,7 +148,7 @@ module "customer_queue_flow" {
   }
 
   settings = merge(local.imported_flow_settings, {
-    survey_data_table_id     = local.v2v_survey_table_id
+    survey_data_table_id     = local.prod_survey_table_id
     queue_metrics_lambda_arn = aws_connect_lambda_function_association.queue_metrics[0].function_arn
   })
   depends_on = [module.connect_resources, module.lex_customer_queue_flow_bot, module.lex_yesno_bot, module.voicemail]
@@ -165,8 +165,8 @@ module "btsgsd-Main-IB-Flow" {
   instance_arn          = local.prod_us_connect_instance_arn
   expected_instance_arn = local.prod_us_connect_instance_arn
 
-  latam_queue_name           = var.prod_us_v2v.latam_queue_name
-  phone_lookup_function_name = var.prod_us_v2v.phone_lookup_function_name
+  latam_queue_name           = var.prod_us_prod.latam_queue_name
+  phone_lookup_function_name = var.prod_us_prod.phone_lookup_function_name
 
   flow_dependencies = {
     us_queue_arn            = module.connect_queue[0].queue_arn
@@ -174,10 +174,10 @@ module "btsgsd-Main-IB-Flow" {
     survey_flow_arn         = module.aiagent_survey_flow[0].flow_arn
     agent_ui_flow_arn       = module.abbvie_views[0].flow_arn
 
-    language_table_id = module.v2v_connect_data_tables["routing"].id
+    language_table_id = module.prod_connect_data_tables["routing"].id
 
-    survey_table_id  = local.v2v_survey_table_id
-    blocker_table_id = module.v2v_connect_data_tables["blocker"].id
+    survey_table_id  = local.prod_survey_table_id
+    blocker_table_id = module.prod_connect_data_tables["blocker"].id
 
     session_attributes_lambda_arn = module.BTSGSD-PROD-US-UpdateSessionAttributes[0].lambda_arn
     silence_guard_lambda_arn      = module.silence_guard-prod[0].function_arn
@@ -189,7 +189,7 @@ module "btsgsd-Main-IB-Flow" {
     it_support_bot_alias_arn = local.main_ib_it_support_bot_alias_arn
   }
 
-  tags = local.v2v_tags
+  tags = local.prod_tags
 
   depends_on = [
     module.BTSGSD-PROD-US-UpdateSessionAttributes,
@@ -203,7 +203,7 @@ resource "aws_lambda_permission" "queue_metrics_connect" {
   count    = 1
   provider = aws.us_east_1
 
-  statement_id  = "connect-${local.v2v_instance_id}"
+  statement_id  = "connect-${local.prod_instance_id}"
   action        = "lambda:InvokeFunction"
   function_name = module.conversion_of_queue_metrics[0].lambda_name
   principal     = "connect.amazonaws.com"
@@ -216,7 +216,7 @@ resource "aws_connect_lambda_function_association" "queue_metrics" {
   count    = 1
   provider = aws.us_east_1
 
-  instance_id  = local.v2v_instance_id
+  instance_id  = local.prod_instance_id
   function_arn = module.conversion_of_queue_metrics[0].lambda_arn
 
   depends_on = [aws_lambda_permission.queue_metrics_connect]
@@ -303,7 +303,7 @@ resource "awscc_connect_view" "customer_information" {
   })
 
   tags = [
-    for key, value in local.v2v_tags : {
+    for key, value in local.prod_tags : {
       key   = key
       value = value
     }
@@ -314,7 +314,7 @@ resource "terraform_data" "prod_connect_dependencies" {
   lifecycle {
     precondition {
       condition = alltrue([
-        for arn in [var.prod_us_v2v.outbound_whisper_flow_arn, var.prod_us_v2v.transfer_customer_queue_flow_arn] :
+        for arn in [var.prod_us_prod.outbound_whisper_flow_arn, var.prod_us_prod.transfer_customer_queue_flow_arn] :
         startswith(arn, "${local.prod_us_connect_instance_arn}/contact-flow/") &&
         can(regex("/contact-flow/[0-9a-fA-F-]{36}$", arn))
       ])
@@ -322,7 +322,7 @@ resource "terraform_data" "prod_connect_dependencies" {
     }
 
     precondition {
-      condition     = startswith(var.prod_us_v2v.voicemail_beep_prompt_arn, "${local.prod_us_connect_instance_arn}/prompt/")
+      condition     = startswith(var.prod_us_prod.voicemail_beep_prompt_arn, "${local.prod_us_connect_instance_arn}/prompt/")
       error_message = "The voicemail Beep prompt must belong to the prod-us Connect instance."
     }
   }

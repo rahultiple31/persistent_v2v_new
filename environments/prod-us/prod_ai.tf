@@ -12,9 +12,9 @@ module "agentcore_gateway" {
   lambda_arn             = module.BTSGSD-PROD-US-SNOW[0].deployment.FunctionArn
   interaction_lambda_arn = module.BTSGSD-PROD-US-ServiceNow_Interaction[0].deployment.function_arn
   nexthink_lambda_arn    = module.BTSGSD-PROD-US-Nextthink_Handoff[0].deployment.function_arn
-  connect_url            = var.prod_us_v2v.connect_url
-  gateway_id_audience    = var.v2v_runtime_settings.gateway_id_audience
-  common_tags            = local.v2v_tags
+  connect_url            = var.prod_us_prod.connect_url
+  gateway_id_audience    = var.prod_runtime_settings.gateway_id_audience
+  common_tags            = local.prod_tags
 }
 
 module "connect_Integrations" {
@@ -31,7 +31,7 @@ module "connect_Integrations" {
   connect_instance_arn = local.prod_us_connect_instance_arn
   gateway_id           = module.agentcore_gateway[0].deployment.id
   gateway_url          = module.agentcore_gateway[0].deployment.url
-  common_tags          = local.v2v_tags
+  common_tags          = local.prod_tags
 }
 
 module "support_agent_tools" {
@@ -40,12 +40,11 @@ module "support_agent_tools" {
 
   namespace = module.agentcore_gateway[0].deployment.id
 
-  # Exact gateway names from the current agentcore_gateway code.
-  tool_names = [
-    "BTSGSD-PROD-US-nexthink-handoff___handoff",
-    "BTSGSD-PROD-US-snow-interaction___Interaction__Interaction",
-    "BTSGSD-PROD-US-snow-userlookup___UserLookUp___UserLookUp",
-  ]
+  gateway_tool_names = {
+    snow_userlookup_userlookup_userlookup    = module.agentcore_gateway[0].deployment.tool_name
+    snow_interaction_interaction_interaction = module.agentcore_gateway[0].deployment.interaction_tool_name
+    nexthink_handoff_handoff                 = module.agentcore_gateway[0].deployment.nexthink_tool_name
+  }
 }
 
 module "btsgsd_support_agent" {
@@ -64,14 +63,14 @@ module "btsgsd_support_agent" {
   prompt_name        = "BTSGSD-PROD-US-SupportAgent-prompt"
   source_agent_name  = "SelfServiceOrchestratorVoice"
   source_prompt_name = "SelfServiceOrchestrationVoice"
-  prompt_model_id    = var.prod_us_v2v.support_prompt_model_id
+  prompt_model_id    = var.prod_us_prod.support_prompt_model_id
 
-  assistant_id         = local.v2v_assistant_id
+  assistant_id         = local.prod_assistant_id
   connect_instance_arn = local.prod_us_connect_instance_arn
-  knowledge_base_id    = var.prod_us_v2v.support_knowledge_base_id
+  knowledge_base_id    = var.prod_us_prod.support_knowledge_base_id
   prompt_yaml_file     = abspath("${path.module}/metadata/prompts/btsgsd-SupportAgent-prompt.yaml")
-  python_executable    = var.v2v_runtime_settings.python_executable
-  tags                 = local.v2v_tags
+  python_executable    = var.prod_runtime_settings.python_executable
+  tags                 = local.prod_tags
   tool_configurations  = module.support_agent_tools[0].tool_configurations
 
   depends_on = [
@@ -89,8 +88,9 @@ module "btsgsd_support_agent_tools_access" {
   }
 
   connect_instance_arn = local.prod_us_connect_instance_arn
-  python_executable    = var.v2v_runtime_settings.python_executable
+  python_executable    = var.prod_runtime_settings.python_executable
   gateway_id           = module.agentcore_gateway[0].deployment.id
+  tool_ids             = [for tool in module.support_agent_tools[0].tool_configurations : tool.ToolId]
   support_agent = {
     agent_arn            = module.btsgsd_support_agent[0].agent_arn
     agent_version_arn    = module.btsgsd_support_agent[0].agent_version_arn
@@ -101,8 +101,8 @@ module "btsgsd_support_agent_tools_access" {
 resource "aws_cloudformation_stack" "prod_ai_domain" {
   count    = 1
   provider = aws.us_east_1
-  name     = "${local.v2v_name_prefix}-ai-domain"
-  tags     = local.v2v_tags
+  name     = "${local.prod_name_prefix}-ai-domain"
+  tags     = local.prod_tags
 
   template_body = jsonencode({
     AWSTemplateFormatVersion = "2010-09-09"
@@ -110,10 +110,10 @@ resource "aws_cloudformation_stack" "prod_ai_domain" {
       ProdAssistant = {
         Type = "AWS::Wisdom::Assistant"
         Properties = {
-          Name        = "${local.v2v_name_prefix}-ai-domain"
+          Name        = "${local.prod_name_prefix}-ai-domain"
           Description = "AI agent domain for the production Amazon Connect instance."
           Type        = "AGENT"
-          Tags        = [for key, value in local.v2v_tags : { Key = key, Value = value }]
+          Tags        = [for key, value in local.prod_tags : { Key = key, Value = value }]
         }
       }
       ProdConnectAssociation = {
@@ -128,7 +128,7 @@ resource "aws_cloudformation_stack" "prod_ai_domain" {
     }
     Outputs = {
       DomainName = {
-        Value = "${local.v2v_name_prefix}-ai-domain"
+        Value = "${local.prod_name_prefix}-ai-domain"
       }
       AssistantId = {
         Value = { Ref = "ProdAssistant" }
@@ -146,7 +146,7 @@ resource "aws_cloudformation_stack" "prod_ai_domain" {
 data "aws_connect_security_profile" "ai_admin" {
   count       = 1
   provider    = aws.us_east_1
-  instance_id = local.v2v_instance_id
+  instance_id = local.prod_instance_id
   name        = "Admin"
 }
 
@@ -154,10 +154,10 @@ resource "terraform_data" "prod_ai_admin_security_profiles" {
   count = 1
 
   input = {
-    python_executable = var.v2v_runtime_settings.python_executable
+    python_executable = var.prod_runtime_settings.python_executable
     script_path       = abspath("${path.module}/../../modules-prod/connect_ai_agent/assign_admin_security_profile.py")
     config = {
-      assistant_id         = local.v2v_assistant_id
+      assistant_id         = local.prod_assistant_id
       connect_instance_arn = local.prod_us_connect_instance_arn
       admin_profile_id     = data.aws_connect_security_profile.ai_admin[0].security_profile_id
       region               = "us-east-1"
@@ -165,10 +165,10 @@ resource "terraform_data" "prod_ai_admin_security_profiles" {
   }
 
   triggers_replace = {
-    assistant_id     = local.v2v_assistant_id
+    assistant_id     = local.prod_assistant_id
     admin_profile_id = data.aws_connect_security_profile.ai_admin[0].security_profile_id
     instance_arn     = local.prod_us_connect_instance_arn
-    python           = var.v2v_runtime_settings.python_executable
+    python           = var.prod_runtime_settings.python_executable
     script_hash      = filesha256("${path.module}/../../modules-prod/connect_ai_agent/assign_admin_security_profile.py")
     support_agent    = try(module.btsgsd_support_agent[0].deployment, null)
   }

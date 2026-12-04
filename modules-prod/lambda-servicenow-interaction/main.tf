@@ -178,7 +178,7 @@ resource "aws_lambda_function" "interaction" {
   environment {
     variables = merge(
       {
-        SN_INSTANCE = "abbvienowdev"
+        SN_INSTANCE = "abbvienowprod"
         SN_CTI_RULE = "cti_gsd"
       },
       var.environment_variables,

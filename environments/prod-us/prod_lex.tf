@@ -10,12 +10,12 @@ module "lex_bot" {
   bot_name          = local.it_support_bot.name
   child_directed    = true
   locale_ids        = ["en_US", "fr_CA", "pt_BR", "es_419"]
-  python_executable = var.v2v_runtime_settings.python_executable
+  python_executable = var.prod_runtime_settings.python_executable
 
   # The V2V assistant (whose SupportAgent the Main IB flow passes to this bot)
   # and the V2V instance allowed to call the alias.
   it_support_configuration = {
-    assistant_arn        = local.v2v_assistant_arn
+    assistant_arn        = local.prod_assistant_arn
     connect_instance_arn = local.prod_us_connect_instance_arn
     alias_name           = local.it_support_bot.alias_name
   }
@@ -50,7 +50,7 @@ resource "terraform_data" "lex_it_support_hi_in_cleanup" {
   }
 
   provisioner "local-exec" {
-    interpreter = [var.v2v_runtime_settings.python_executable]
+    interpreter = [var.prod_runtime_settings.python_executable]
     command     = abspath("${path.module}/../../modules-prod/lex_bot/delete_draft_locale.py")
 
     environment = {
@@ -73,7 +73,7 @@ module "lex_yesno_bot" {
   bot_name          = "BTSGSD-PROD-US-yesNo"
   locale_ids        = ["en_US", "es_419", "pt_BR", "fr_CA"]
   child_directed    = true
-  python_executable = var.v2v_runtime_settings.python_executable
+  python_executable = var.prod_runtime_settings.python_executable
 
   enable_english_yesno_intents    = true
   enable_spanish_yesno_intents    = true
@@ -85,7 +85,7 @@ module "lex_yesno_bot" {
     name                 = "BTSGSD-PROD-US-PROD"
     lambda_function_arn  = module.lex_yesno[0].lambda_arn
     connect_instance_arn = local.prod_us_connect_instance_arn
-    text_log_group_arn   = module.v2v_foundation.lex_log_group_arns["${local.v2v_name_prefix}-yesNo"]
+    text_log_group_arn   = module.prod_foundation.lex_log_group_arns["${local.prod_name_prefix}-yesNo"]
   }
 }
 
@@ -101,7 +101,7 @@ module "lex_customer_queue_flow_bot" {
   bot_name          = "BTSGSD-PROD-US-customerQueueFlowBot"
   locale_ids        = ["en_US", "es_419", "pt_BR", "fr_CA"]
   child_directed    = true
-  python_executable = var.v2v_runtime_settings.python_executable
+  python_executable = var.prod_runtime_settings.python_executable
 
   enable_english_customer_queue_intents    = true
   enable_spanish_customer_queue_intents    = true
@@ -115,6 +115,6 @@ module "lex_customer_queue_flow_bot" {
     name                 = "BTSGSD-PROD-US-PROD"
     lambda_function_arn  = module.lex_queueflow_callback[0].lambda_arn
     connect_instance_arn = local.prod_us_connect_instance_arn
-    text_log_group_arn   = module.v2v_foundation.lex_log_group_arns["${local.v2v_name_prefix}-customerQueueFlowBot"]
+    text_log_group_arn   = module.prod_foundation.lex_log_group_arns["${local.prod_name_prefix}-customerQueueFlowBot"]
   }
 }

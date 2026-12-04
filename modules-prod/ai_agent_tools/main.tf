@@ -1,10 +1,9 @@
-# Normalize agent-facing names; preserve exact gateway names and case in ToolId.
 locals {
   tool_configurations = [
-    for name in sort(tolist(var.tool_names)) : {
-      ToolName = lower(replace(replace(name, "/(?i)^btsgsd-prod-us-/", ""), "/[^A-Za-z0-9]+/", "_"))
+    for name, gateway_tool_name in var.gateway_tool_names : {
+      ToolName = name
       ToolType = "MODEL_CONTEXT_PROTOCOL"
-      ToolId   = "gateway_${var.namespace}__${name}"
+      ToolId   = "gateway_${var.namespace}__${gateway_tool_name}"
     }
   ]
 }

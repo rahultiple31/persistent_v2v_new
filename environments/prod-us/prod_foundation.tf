@@ -1,4 +1,4 @@
-variable "prod_us_v2v_network" {
+variable "prod_us_prod_network" {
   description = "Production VPC and interface endpoints, with an optional existing Lambda core security group."
   type = object({
     vpc_id                        = optional(string, "vpc-09bc9df5afda11bbb") # abv-vpc-accas-prod-vpc-01
@@ -22,25 +22,30 @@ variable "prod_us_queue_metrics_kms_key" {
 }
 
 locals {
-  v2v_name_prefix = "BTSGSD-PROD-US"
-  v2v_tags = merge(local.common_tags, {
-    Application = local.v2v_name_prefix
+  prod_name_prefix = "BTSGSD-PROD-US"
+  prod_tags = merge(local.common_tags, {
+    Application = local.prod_name_prefix
     Environment = "prod"
     AWSRegion   = "us-east-1"
     RegionCode  = "us-east-1"
   })
 }
 
-module "v2v_foundation" {
+moved {
+  from = module.v2v_foundation
+  to   = module.prod_foundation
+}
+
+module "prod_foundation" {
   source = "../../modules-prod/v2v-foundation"
 
   providers = {
     aws = aws.us_east_1
   }
 
-  name_prefix = local.v2v_name_prefix
-  tags        = local.v2v_tags
-  network = merge(var.prod_us_v2v_network, {
+  name_prefix = local.prod_name_prefix
+  tags        = local.prod_tags
+  network = merge(var.prod_us_prod_network, {
     lambda_core_security_group_id = local.lambda_core_group_id
   })
   queue_metrics_kms_key = var.prod_us_queue_metrics_kms_key
@@ -48,7 +53,7 @@ module "v2v_foundation" {
   depends_on = [terraform_data.prod_us_lambda_network]
 }
 
-output "v2v_foundation" {
+output "prod_foundation" {
   description = "US production queue metrics, reporting storage, code signing, and networking resources."
-  value       = module.v2v_foundation.resources
+  value       = module.prod_foundation.resources
 }
