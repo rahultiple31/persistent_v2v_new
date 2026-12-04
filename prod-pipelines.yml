@@ -1,5 +1,4 @@
-# Shared-root plans include the selected module's dependencies.
-# Enable prod-us module state only after isolating the Terraform roots and migrating ownership.
+# Full-environment deployments use the existing shared state. Named deployments use dedicated roots.
 name: BTSGSD-Prod-Infrastructure
 trigger: none
 
@@ -70,28 +69,33 @@ parameters:
       - apply
 
 variables:
-  terraformVersion: '1.10.0'
-  workingDirectory: 'environments/${{ parameters.targetEnvironment }}'
+  terraformVersion: '1.10.5'
+  backendBucket: 'terraform-tfstate-production-1-bucket-10232'
+  backendRegion: 'us-east-1'
+  environmentDirectory: 'environments/${{ parameters.targetEnvironment }}'
+  planArtifactName: 'terraform-plan-${{ parameters.targetEnvironment }}-${{ parameters.targetModule }}'
+
   ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
     awsRegion: 'us-east-1'
     moduleDirectory: 'modules-prod'
-    backendKey: 'terraform-state/prod/us-east-1/connect/terraform.tfstate'
-    moduleBackendKey: 'terraform-state/prod/${{ parameters.targetEnvironment }}/${{ parameters.targetModule }}/terraform.tfstate'
-    moduleWorkingDirectory: 'stacks/${{ parameters.targetModule }}'
-    prodUsTfInputsPrefix: 'terraform-state/prod/${{ parameters.targetEnvironment }}/${{ parameters.targetModule }}/'
-    defaultProdUsTfInputsS3Uri: 's3://$(backendBucket)/$(prodUsTfInputsPrefix)'
-    resolvedProdUsTfInputsS3Uri: $(PROD_US_TF_INPUTS_S3_URI)
+    defaultProdUsTfInputsS3Uri: 's3://$(backendBucket)/terraform-state/prod/${{ parameters.targetEnvironment }}/${{ parameters.targetModule }}/'
   ${{ elseif eq(parameters.targetEnvironment, 'prod-eu') }}:
     awsRegion: 'eu-central-1'
     moduleDirectory: 'modules-prod/connect'
-    backendKey: 'terraform-state/prod/eu-central-1/connect/terraform.tfstate'
   ${{ elseif eq(parameters.targetEnvironment, 'prod-ap') }}:
     awsRegion: 'ap-southeast-1'
     moduleDirectory: 'modules-prod/connect'
-    backendKey: 'terraform-state/prod/ap-southeast-1/connect/terraform.tfstate'
-  backendBucket: 'terraform-tfstate-production-1-bucket-10232'
-  backendRegion: 'us-east-1'
-  planArtifactName: 'terraform-plan-${{ parameters.targetEnvironment }}-${{ parameters.targetModule }}'
+
+  sharedBackendKey: 'terraform-state/prod/$(awsRegion)/connect/terraform.tfstate'
+  ${{ if eq(parameters.targetModule, 'all') }}:
+    terraformDirectory: '$(environmentDirectory)'
+    backendKey: '$(sharedBackendKey)'
+  ${{ else }}:
+    terraformDirectory: '$(environmentDirectory)/stacks/${{ parameters.targetModule }}'
+    backendKey: 'terraform-state/prod/${{ parameters.targetEnvironment }}/${{ parameters.targetModule }}/terraform.tfstate'
+
+pool:
+  vmImage: ubuntu-latest
 
 stages:
   - stage: plan
@@ -114,66 +118,41 @@ stages:
               set -euo pipefail
 
               backend_key='$(backendKey)'
-              terraform_root='$(workingDirectory)'
-              module_state=false
+              terraform_root='$(terraformDirectory)'
+              if [[ "$TARGET_ENVIRONMENT" != prod-us && "$TARGET_MODULE" != all && "$TARGET_MODULE" != connect ]]; then
+                echo "$TARGET_MODULE is a prod-us module choice." >&2
+                exit 1
+              fi
+              if [[ ! -f "$terraform_root/backend.tf" ]]; then
+                printf 'Terraform root is missing %s/backend.tf. Define a dedicated root before deploying a named module.\n' "$terraform_root" >&2
+                exit 1
+              fi
+              cd "$terraform_root"
+              printf 'Terraform state: s3://%s/%s\n' '$(backendBucket)' "$backend_key"
+
               if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
-                if [[ "${PROD_US_MODULE_STATE_ENABLED:-}" == true ]]; then
-                  if [[ "$TARGET_MODULE" == all ]]; then
-                    echo "Select a single prod-us module when module state is enabled." >&2
-                    exit 1
-                  fi
-                  module_directory='$(moduleWorkingDirectory)'
-                  if [[ ! -f "$module_directory/backend.tf" ]]; then
-                    printf 'The dedicated prod-us Terraform root is missing %s/%s/backend.tf.\n' "$terraform_root" "$module_directory" >&2
-                    exit 1
-                  fi
-                  cd "$module_directory"
-                  terraform_root="$terraform_root/$module_directory"
-                  backend_key='$(moduleBackendKey)'
-                  module_state=true
-                fi
                 if [[ -z "${PROD_US_TF_INPUTS_S3_URI:-}" || "${PROD_US_TF_INPUTS_S3_URI:-}" == \$\(* ]]; then
                   PROD_US_TF_INPUTS_S3_URI="$DEFAULT_PROD_US_TF_INPUTS_S3_URI"
                 fi
-                if [[ ! "$PROD_US_TF_INPUTS_S3_URI" =~ ^s3://[^/[:space:]]+(/.*)?$ ]]; then
-                  echo "The prod-us Terraform input location must be an s3:// bucket and prefix containing prod-us.tfvars.json." >&2
-                  exit 1
-                fi
-              fi
+                prod_us_input_prefix() {
+                  local uri="${1%/}"
+                  uri="${uri//<targetEnvironment>/$TARGET_ENVIRONMENT}"
+                  uri="${uri//<targetModule>/$TARGET_MODULE}"
+                  if [[ "$uri" == */terraform.tfstate ]]; then
+                    # The input bundle is stored alongside the state object.
+                    uri="${uri%/terraform.tfstate}"
+                    uri="${uri/\/terraform-state\/\/prod\//\/terraform-state\/prod\/}"
+                    uri="${uri//<Target_environment>/$TARGET_ENVIRONMENT}"
+                    uri="${uri//<Terraform_module>/$TARGET_MODULE}"
+                  fi
+                  if [[ ! "$uri" =~ ^s3://[^/[:space:]]+(/.*)?$ ]]; then
+                    echo "The prod-us Terraform input location must be an s3:// bucket and prefix containing prod-us.tfvars.json." >&2
+                    return 1
+                  fi
+                  printf '%s/\n' "$uri"
+                }
 
-              target_args=()
-              if [[ "$TARGET_ENVIRONMENT" == prod-us && "$module_state" == false ]]; then
-                case "$TARGET_MODULE" in
-                  all)
-                    ;;
-                  connect)
-                    target_args+=("-target=module.connect_us_east_1")
-                    ;;
-                  lex_bot)
-                    target_args+=(
-                      "-target=module.lex_bot"
-                      "-target=aws_lexv2models_bot_locale.retired_it_support_hi_in"
-                      "-target=terraform_data.lex_it_support_hi_in_cleanup"
-                    )
-                    ;;
-                  btsgsd_support_agent|support_agent_tools)
-                    target_args+=("-target=module.btsgsd_support_agent_tools_access")
-                    ;;
-                  prod_foundation)
-                    target_args+=(
-                      "-target=module.prod_foundation"
-                      "-target=aws_vpc_security_group_egress_rule.lambda_core_endpoints"
-                      "-target=aws_vpc_security_group_egress_rule.lambda_core_gateway"
-                      "-target=aws_vpc_security_group_egress_rule.lambda_internet_https"
-                    )
-                    ;;
-                  *)
-                    target_args+=("-target=module.$TARGET_MODULE")
-                    ;;
-                esac
-              elif [[ "$TARGET_ENVIRONMENT" != prod-us && "$TARGET_MODULE" != all && "$TARGET_MODULE" != connect ]]; then
-                echo "$TARGET_MODULE is a prod-us module choice." >&2
-                exit 1
+                PROD_US_TF_INPUTS_S3_URI="$(prod_us_input_prefix "$PROD_US_TF_INPUTS_S3_URI")"
               fi
 
               AWS_ROLE_ARN='$(AWS_PROD_OIDC_ROLE_ARN)'
@@ -206,16 +185,36 @@ stages:
               input_args=()
 
               if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
-                aws s3 sync "$PROD_US_TF_INPUTS_S3_URI" .prod-inputs/ --only-show-errors \
-                  --exclude 'terraform.tfstate' --exclude 'terraform.tfstate.tflock' \
-                  --exclude '*/terraform.tfstate' --exclude '*/terraform.tfstate.tflock'
-                if [[ ! -s .prod-inputs/prod-us.tfvars.json ]]; then
-                  printf 'Expected a non-empty Terraform input file at %s/prod-us.tfvars.json.\n' "${PROD_US_TF_INPUTS_S3_URI%/}" >&2
+                sync_prod_us_inputs() {
+                  aws s3 sync "$1" "$2" --only-show-errors \
+                    --exclude 'terraform.tfstate' --exclude 'terraform.tfstate.tflock' \
+                    --exclude '*/terraform.tfstate' --exclude '*/terraform.tfstate.tflock'
+                }
+
+                input_dir="$(mktemp -d)"
+                trap 'rm -rf -- "$input_dir"' EXIT
+                bundle_dir="$input_dir/primary"
+                selected_uri="$PROD_US_TF_INPUTS_S3_URI"
+                sync_prod_us_inputs "$selected_uri" "$bundle_dir"
+                if [[ ! -s "$bundle_dir/prod-us.tfvars.json" && -n "${PROD_US_TF_INPUTS_FALLBACK_S3_URI:-}" && "$PROD_US_TF_INPUTS_FALLBACK_S3_URI" != \$\(* ]]; then
+                  fallback_uri="$(prod_us_input_prefix "$PROD_US_TF_INPUTS_FALLBACK_S3_URI")"
+                  if [[ "$fallback_uri" != "$selected_uri" ]]; then
+                    printf 'No usable prod-us.tfvars.json at %s. Checking the configured fallback.\n' "$selected_uri"
+                    bundle_dir="$input_dir/fallback"
+                    selected_uri="$fallback_uri"
+                    sync_prod_us_inputs "$selected_uri" "$bundle_dir"
+                  fi
+                fi
+                if [[ ! -s "$bundle_dir/prod-us.tfvars.json" ]]; then
+                  printf 'Expected a non-empty Terraform input file at %sprod-us.tfvars.json.\n' "$selected_uri" >&2
+                  echo "Provide the approved input bundle or set PROD_US_TF_INPUTS_FALLBACK_S3_URI to its S3 folder." >&2
+                  printf 'Terraform manages state separately at s3://%s/%s.\n' '$(backendBucket)' "$backend_key" >&2
                   exit 1
                 fi
+                mv -T -- "$bundle_dir" .prod-inputs
+                printf '%s\n' "$selected_uri" > "$PLAN_ARTIFACT_DIR/prod-us-input-uri"
                 # Accept the previous input names in the S3 bundle during the rename.
-                terraform_input_file="$(mktemp --suffix=.tfvars.json)"
-                trap 'rm -f -- "$terraform_input_file"' EXIT
+                terraform_input_file="$input_dir/prod-us.normalized.tfvars.json"
                 python3 - .prod-inputs/prod-us.tfvars.json "$terraform_input_file" <<'PY'
               import json
               import sys
@@ -252,13 +251,6 @@ stages:
                 -backend-config="region=$(backendRegion)" \
                 -backend-config="encrypt=true"
 
-              if [[ "$module_state" == true ]]; then
-                if ! state_resources="$(terraform state list)" || [[ -z "$state_resources" ]]; then
-                  printf 'Migrate the prod-us module state into s3://%s/%s before planning.\n' '$(backendBucket)' "$backend_key" >&2
-                  exit 1
-                fi
-              fi
-
               terraform fmt -recursive .
               terraform fmt -recursive "$(Build.SourcesDirectory)/$(moduleDirectory)"
               terraform validate
@@ -269,12 +261,52 @@ stages:
 
               terraform plan \
                 -input=false \
-                "${target_args[@]}" \
                 "${input_args[@]}" \
                 -out="$PLAN_ARTIFACT_DIR/tfplan"
 
+              if [[ "$TARGET_MODULE" != all ]]; then
+                (
+                  shared_root="$(mktemp -d)"
+                  trap 'rm -rf -- "$shared_root"' EXIT
+                  cp "$BUILD_SOURCESDIRECTORY/$(environmentDirectory)/backend.tf" "$shared_root/"
+                  terraform -chdir="$shared_root" init -reconfigure \
+                    -input=false \
+                    -backend-config="bucket=$(backendBucket)" \
+                    -backend-config="key=$(sharedBackendKey)" \
+                    -backend-config="region=$(backendRegion)" \
+                    -backend-config="encrypt=true"
+
+                  python3 - "$shared_root" "$PLAN_ARTIFACT_DIR/tfplan" <<'PY'
+              import json
+              import subprocess
+              import sys
+
+              shared_root, plan_path = sys.argv[1:]
+              shared_state = subprocess.check_output(
+                  ["terraform", f"-chdir={shared_root}", "state", "pull"], text=True
+              )
+              shared_resources = {
+                  (resource.get("module", ""), resource["type"], resource["name"])
+                  for resource in json.loads(shared_state.strip() or "{}").get("resources", [])
+                  if resource["mode"] == "managed"
+              }
+              plan = json.loads(subprocess.check_output(
+                  ["terraform", "show", "-json", plan_path], text=True
+              ))
+              overlaps = sorted(
+                  change["address"] for change in plan.get("resource_changes", [])
+                  if change["mode"] == "managed"
+                  and (change.get("module_address", ""), change["type"], change["name"]) in shared_resources
+              )
+              if overlaps:
+                  sys.exit("Move these resources out of the shared Terraform state before deploying:\n"
+                           + "\n".join(overlaps))
+              PY
+                )
+              fi
+
+              printf '%s\n' "$backend_key" > "$PLAN_ARTIFACT_DIR/backend-key"
               if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
-                printf '%s\n' "$backend_key" > "$PLAN_ARTIFACT_DIR/backend-key"
                 (
                   cd "$BUILD_SOURCESDIRECTORY"
                   package_directories=(modules-prod/lambda-connect-daily-ctr-consolidation)
@@ -291,7 +323,7 @@ stages:
                 cp .terraform.lock.hcl "$PLAN_ARTIFACT_DIR/"
               fi
             displayName: Terraform Init, Validate, and Plan
-            workingDirectory: $(workingDirectory)
+            workingDirectory: $(Build.SourcesDirectory)
             env:
               SYSTEM_ACCESSTOKEN: $(System.AccessToken)
               SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
@@ -300,8 +332,8 @@ stages:
               TARGET_ENVIRONMENT: ${{ parameters.targetEnvironment }}
               TARGET_MODULE: ${{ parameters.targetModule }}
               ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
-                PROD_US_MODULE_STATE_ENABLED: $(PROD_US_MODULE_STATE_ENABLED)
-                PROD_US_TF_INPUTS_S3_URI: $(resolvedProdUsTfInputsS3Uri)
+                PROD_US_TF_INPUTS_S3_URI: $(PROD_US_TF_INPUTS_S3_URI)
+                PROD_US_TF_INPUTS_FALLBACK_S3_URI: $(PROD_US_TF_INPUTS_FALLBACK_S3_URI)
                 DEFAULT_PROD_US_TF_INPUTS_S3_URI: $(defaultProdUsTfInputsS3Uri)
 
           - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
@@ -337,28 +369,7 @@ stages:
                     set -euo pipefail
 
                     backend_key='$(backendKey)'
-                    if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
-                      if [[ "${PROD_US_MODULE_STATE_ENABLED:-}" == true ]]; then
-                        if [[ "$TARGET_MODULE" == all ]]; then
-                          echo "Select a single prod-us module when module state is enabled." >&2
-                          exit 1
-                        fi
-                        module_directory='$(moduleWorkingDirectory)'
-                        if [[ ! -f "$module_directory/backend.tf" ]]; then
-                          printf 'The dedicated prod-us Terraform root is missing %s/%s/backend.tf.\n' '$(workingDirectory)' "$module_directory" >&2
-                          exit 1
-                        fi
-                        cd "$module_directory"
-                        backend_key='$(moduleBackendKey)'
-                      fi
-                      if [[ -z "${PROD_US_TF_INPUTS_S3_URI:-}" || "${PROD_US_TF_INPUTS_S3_URI:-}" == \$\(* ]]; then
-                        PROD_US_TF_INPUTS_S3_URI="$DEFAULT_PROD_US_TF_INPUTS_S3_URI"
-                      fi
-                      if [[ ! "$PROD_US_TF_INPUTS_S3_URI" =~ ^s3://[^/[:space:]]+(/.*)?$ ]]; then
-                        echo "The prod-us Terraform input location must be an s3:// bucket and prefix containing prod-us.tfvars.json." >&2
-                        exit 1
-                      fi
-                    fi
+                    cd '$(terraformDirectory)'
 
                     AWS_ROLE_ARN='$(AWS_PROD_OIDC_ROLE_ARN)'
 
@@ -387,14 +398,15 @@ stages:
 
                     PLAN_ARTIFACT_DIR="$(Pipeline.Workspace)/$(planArtifactName)"
                     test -s "$PLAN_ARTIFACT_DIR/tfplan"
+                    if ! cmp -s "$PLAN_ARTIFACT_DIR/backend-key" <(printf '%s\n' "$backend_key"); then
+                      echo "The Terraform backend key differs from the key used to create the plan." >&2
+                      exit 1
+                    fi
                     cp "$PLAN_ARTIFACT_DIR/.terraform.lock.hcl" .
 
                     if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
-                      if ! cmp -s "$PLAN_ARTIFACT_DIR/backend-key" <(printf '%s\n' "$backend_key"); then
-                        echo "The prod-us Terraform backend key differs from the key used to create the plan." >&2
-                        exit 1
-                      fi
-                      aws s3 sync "$PROD_US_TF_INPUTS_S3_URI" .prod-inputs/ --only-show-errors \
+                      selected_uri="$(cat "$PLAN_ARTIFACT_DIR/prod-us-input-uri")"
+                      aws s3 sync "$selected_uri" .prod-inputs/ --only-show-errors \
                         --exclude 'terraform.tfstate' --exclude 'terraform.tfstate.tflock' \
                         --exclude '*/terraform.tfstate' --exclude '*/terraform.tfstate.tflock'
                       if ! (cd .prod-inputs && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) \
@@ -414,19 +426,15 @@ stages:
                       -backend-config="region=$(backendRegion)" \
                       -backend-config="encrypt=true"
 
+                    # Terraform writes the module state object during the first apply.
                     terraform apply \
                       -input=false \
                       "$PLAN_ARTIFACT_DIR/tfplan"
                   displayName: Terraform Apply
-                  workingDirectory: $(workingDirectory)
+                  workingDirectory: $(Build.SourcesDirectory)
                   env:
                     SYSTEM_ACCESSTOKEN: $(System.AccessToken)
                     SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
                     AWS_REGION: $(awsRegion)
                     TF_IN_AUTOMATION: 'true'
                     TARGET_ENVIRONMENT: ${{ parameters.targetEnvironment }}
-                    TARGET_MODULE: ${{ parameters.targetModule }}
-                    ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
-                      PROD_US_MODULE_STATE_ENABLED: $(PROD_US_MODULE_STATE_ENABLED)
-                      PROD_US_TF_INPUTS_S3_URI: $(resolvedProdUsTfInputsS3Uri)
-                      DEFAULT_PROD_US_TF_INPUTS_S3_URI: $(defaultProdUsTfInputsS3Uri)
