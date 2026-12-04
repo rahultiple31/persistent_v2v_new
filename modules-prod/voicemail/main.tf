@@ -286,6 +286,3 @@ resource "aws_connect_instance_storage_config" "agent_events" {
     }
   }
 }
-
-# The presigner access key and its secret (BTSGSD-PROD-US-voicemail) were
-# removed: user access keys are not allowed. Terraform deletes both.

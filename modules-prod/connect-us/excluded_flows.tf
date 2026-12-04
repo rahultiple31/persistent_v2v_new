@@ -1,4 +1,5 @@
-# Retain any existing flows when releasing them from the prod-us Terraform state.
+# Forget legacy flow addresses from the former prod-us Connect module without
+# deleting any flows that an earlier deployment may have created.
 removed {
   from = aws_connect_contact_flow.placeholder
 
