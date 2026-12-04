@@ -84,8 +84,7 @@ variables:
   ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
     awsRegion: 'us-east-1'
     moduleDirectory: 'modules-prod'
-    defaultProdUsTfInputsS3Uri: 's3://$(backendBucket)/terraform-state/prod/${{ parameters.targetEnvironment }}/${{ parameters.targetModule }}/'
-
+    defaultProdUsTfInputsS3Uri: 's3://$(backendBucket)/terraform-state/prod/us-east-1/${{ parameters.targetModule }}/'
   ${{ elseif eq(parameters.targetEnvironment, 'prod-eu') }}:
     awsRegion: 'eu-central-1'
     moduleDirectory: 'modules-prod/${{ parameters.targetModule }}'
@@ -98,7 +97,7 @@ variables:
   terraformDirectory: '$(environmentDirectory)'
 
   # FIX: Use the existing shared state for all modules.
-  sharedBackendKey: 'terraform-state/prod/$(awsRegion)/${{ parameters.targetModule }}/terraform.tfstate'
+  sharedBackendKey: 'terraform-state/prod/$(awsRegion)/connect/terraform.tfstate'
 
   backendKey: '$(sharedBackendKey)'
 
