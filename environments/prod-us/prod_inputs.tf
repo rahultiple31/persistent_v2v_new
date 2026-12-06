@@ -215,10 +215,10 @@ data "aws_security_group" "prod_lambda_core" {
 }
 
 data "external" "prod_it_support_alias" {
-  program = [var.prod_runtime_settings.python_executable, "${path.module}/../../scripts/resolve-lex-bot-alias.py"]
+  program = [var.prod_runtime_settings.python_executable, "${path.module}/../../modules-prod/lex_bot/resolve_alias.py"]
 
   query = {
-    bot_name   = local.it_support_bot.name
+    bot_id     = module.lex_bot[0].bot_id
     alias_name = local.it_support_bot.alias_name
     account_id = var.prod_us_account_id
     region     = "us-east-1"

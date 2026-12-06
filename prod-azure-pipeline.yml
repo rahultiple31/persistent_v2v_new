@@ -1,4 +1,4 @@
-name: BTSGSD-Stage-Infrastructure
+name: BTSGSD-Prod-Infrastructure
 trigger: none
 pr: none
 
@@ -64,229 +64,84 @@ parameters:
       - prod-us
 
 variables:
-  terraformVersion: '1.10.5'
+  terraform_version: '1.10.5'
   awsRegion: 'us-east-1'
-  backendBucket: 'terraform-tfstate-production-1-bucket-10232'
-  backendRegion: 'us-east-1'
-  expectedAccountId: '142737100710'
+  backend_bucket: 'terraform-tfstate-production-1-bucket-10232'
+  backend_region: 'us-east-1'
+  expected_account_id: '142737100710'
   awsServiceConnection: 'AWS_PROD_OIDC_ROLE_ARN'
 
-pool:
-  vmImage: 'ubuntu-latest'
+# Set PROD_TF_BACKEND_KEY to the existing state key for environments/prod-us.
+# Set PROD_VMX3_LAYER_S3_URI to the approved voicemail layer ZIP in S3.
+# Authorize the secure prod-us.tfvars file for this pipeline. Include the required
+# production inputs and set prod_us_prod.voicemail_layer_zip_path to
+# "metadata/voicemail/vmx3-python-layer.zip".
 
+pool:
+  vmImage: 'ubuntu-24.04'
 
 stages:
-- stage: TerraformPlan
-  displayName: Terraform Plan
-  jobs:
-  - job: Plan
-    steps:
-    - checkout: self
-      clean: true
-    - bash: |
-        set -euo pipefail
-        VERSION="$(terraformVersion)"
-        TEMP_DIR=$(mktemp -d)
-        trap 'rm -rf "$TEMP_DIR"' EXIT
-        cd "$TEMP_DIR"
-        ZIP="terraform_${VERSION}_linux_amd64.zip"
-        BASE="https://releases.hashicorp.com/terraform/${VERSION}"
-        curl -fsSLO "$BASE/$ZIP"
-        curl -fsSLO "$BASE/terraform_${VERSION}_SHA256SUMS"
-        grep " ${ZIP}$" "terraform_${VERSION}_SHA256SUMS" | sha256sum -c -
-        unzip -o "$ZIP"
-        sudo install terraform /usr/local/bin/terraform
-        terraform version
-      displayName: Install Terraform
-    - task: AWSShellScript@1
-      displayName: Terraform Init, Validate and Plan
-      inputs:
-        awsCredentials: $(awsServiceConnection)
-        regionName: $(awsRegion)
-        scriptType: inline
-        inlineScript: |+
-          set -euo pipefail
-          export TF_IN_AUTOMATION=true
-          export TF_INPUT=0
-          export AWS_DEFAULT_REGION="$(awsRegion)"
+  - stage: TerraformPlan
+    displayName: Terraform Plan
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: Plan
+        steps:
+          - checkout: self
+            clean: true
 
-          ENVIRONMENT="${{ parameters.targetEnvironment }}"
-          MODULE="${{ parameters.targetModule }}"
-          ACTION="${{ parameters.terraformAction }}"
-          BACKEND_BUCKET="$(backendBucket)"
-          BACKEND_REGION="$(backendRegion)"
-          BACKEND_KEY="terraform-state/prod/${ENVIRONMENT}/${MODULE}/terraform.tfstate"
-          EXPECTED_ACCOUNT_ID="$(expectedAccountId)"
+          - task: DownloadSecureFile@1
+            name: productionInputs
+            displayName: Download production Terraform inputs
+            inputs:
+              secureFile: prod-us.tfvars
 
-          ENV_ROOT="$(Build.SourcesDirectory)/environments/${ENVIRONMENT}"
-          TF_ROOT="$ENV_ROOT/$MODULE"
-          PLAN_FILE="$PLAN_DIR/${ENVIRONMENT}-${MODULE}.tfplan"
-          umask 077
+          - task: AWSShellScript@1
+            displayName: Terraform Init, Validate and Plan
+            inputs:
+              awsCredentials: ${{ variables.awsServiceConnection }}
+              regionName: $(awsRegion)
+              scriptType: filePath
+              filePath: $(Build.SourcesDirectory)/scripts-prod/prod-terraform.sh
+              arguments: plan ${{ parameters.targetEnvironment }} ${{ parameters.targetModule }}
+            env:
+              PLAN_DIR: $(Build.ArtifactStagingDirectory)/terraform-plan
+              PROD_TFVARS: $(productionInputs.secureFilePath)
+              PROD_TF_BACKEND_KEY: $(PROD_TF_BACKEND_KEY)
+              PROD_VMX3_LAYER_S3_URI: $(PROD_VMX3_LAYER_S3_URI)
 
+          - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
+            artifact: terraform-plan
+            displayName: Publish saved plan and Lambda packages
 
-          echo "Environment: $ENVIRONMENT"
-          echo "Module: $MODULE"
-          echo "Action: $ACTION"
-          echo "Terraform root: $TF_ROOT"
-          echo "Terraform state: s3://$BACKEND_BUCKET/$BACKEND_KEY"
+  - stage: TerraformApply
+    displayName: Terraform Apply
+    dependsOn: TerraformPlan
+    condition: and(succeeded(), eq('${{ parameters.terraformAction }}', 'apply'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: Apply
+        environment: ${{ parameters.targetEnvironment }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
 
-          ACTUAL_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-          if [[ "$ACTUAL_ACCOUNT_ID" != "$EXPECTED_ACCOUNT_ID" ]]; then
-            echo "ERROR: Unexpected AWS account: $ACTUAL_ACCOUNT_ID"
-            exit 1
-          fi
+                - checkout: self
+                  clean: true
 
-          # Each backend key must have an independent Terraform root.
-          # Never fall back to the shared environment root.
-          if [[ ! -d "$TF_ROOT" ]] || ! compgen -G "$TF_ROOT/*.tf" > /dev/null; then
-            echo "ERROR: Isolated Terraform root not found: $TF_ROOT"
-            echo "Create or configure the isolated root before deployment."
-            exit 1
-          fi
+                - download: current
+                  artifact: terraform-plan
+                  displayName: Download saved plan and Lambda packages
 
-          # 'all' must not own resources already managed by module states.
-          if [[ "$MODULE" == "all" && "$ACTION" == "apply" ]]; then
-            echo "ERROR: Apply for all is blocked to avoid duplicate state ownership."
-            echo "Deploy individual isolated modules in dependency order."
-            exit 1
-          fi
-
-          aws s3api head-bucket --bucket "$BACKEND_BUCKET" --region "$BACKEND_REGION"
-          cd "$TF_ROOT"
-
-          terraform init \
-            -lockfile=readonly \
-            -input=false \
-            -reconfigure \
-            -backend-config="bucket=$BACKEND_BUCKET" \
-            -backend-config="key=$BACKEND_KEY" \
-            -backend-config="region=$BACKEND_REGION" \
-            -backend-config="encrypt=true" \
-            -backend-config="use_lockfile=true"
-
-          terraform validate -no-color
-
-          PLAN_ARGS=("-input=false" "-no-color" "-lock-timeout=300s" "-out=$PLAN_FILE")
-
-          # Use local variable files when supplied; never write tfvars as state.
-          for VAR_FILE in "$TF_ROOT/$ENVIRONMENT.tfvars.json" "$TF_ROOT/$ENVIRONMENT.tfvars" "$ENV_ROOT/$ENVIRONMENT.tfvars.json" "$ENV_ROOT/$ENVIRONMENT.tfvars"; do
-            if [[ -f "$VAR_FILE" ]]; then
-              if [[ ! -s "$VAR_FILE" ]]; then
-                echo "ERROR: Empty variable file: $VAR_FILE"
-                exit 1
-              fi
-              PLAN_ARGS+=("-var-file=$VAR_FILE")
-              echo "Using variable file: $VAR_FILE"
-              break
-            fi
-          done
-
-          mkdir -p "$PLAN_DIR"
-          terraform plan "${PLAN_ARGS[@]}"
-          cp .terraform.lock.hcl "$PLAN_DIR/.terraform.lock.hcl"
-
-      env:
-        PLAN_DIR: $(Build.ArtifactStagingDirectory)/terraform-plan
-    - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
-      artifact: terraform-plan
-      displayName: Publish saved Terraform plan
-- stage: TerraformApply
-  displayName: Terraform Apply
-  dependsOn: TerraformPlan
-  condition: and(succeeded(), eq('${{ parameters.terraformAction }}', 'apply'))
-  jobs:
-  - job: Apply
-    steps:
-    - checkout: self
-      clean: true
-    - bash: |
-        set -euo pipefail
-        VERSION="$(terraformVersion)"
-        TEMP_DIR=$(mktemp -d)
-        trap 'rm -rf "$TEMP_DIR"' EXIT
-        cd "$TEMP_DIR"
-        ZIP="terraform_${VERSION}_linux_amd64.zip"
-        BASE="https://releases.hashicorp.com/terraform/${VERSION}"
-        curl -fsSLO "$BASE/$ZIP"
-        curl -fsSLO "$BASE/terraform_${VERSION}_SHA256SUMS"
-        grep " ${ZIP}$" "terraform_${VERSION}_SHA256SUMS" | sha256sum -c -
-        unzip -o "$ZIP"
-        sudo install terraform /usr/local/bin/terraform
-        terraform version
-      displayName: Install Terraform
-    - download: current
-      artifact: terraform-plan
-      displayName: Download saved Terraform plan
-    - task: AWSShellScript@1
-      displayName: Terraform Init and Apply saved plan
-      inputs:
-        awsCredentials: $(awsServiceConnection)
-        regionName: $(awsRegion)
-        scriptType: inline
-        inlineScript: |
-          set -euo pipefail
-          export TF_IN_AUTOMATION=true
-          export TF_INPUT=0
-          export AWS_DEFAULT_REGION="$(awsRegion)"
-
-          ENVIRONMENT="${{ parameters.targetEnvironment }}"
-          MODULE="${{ parameters.targetModule }}"
-          ACTION="${{ parameters.terraformAction }}"
-          BACKEND_BUCKET="$(backendBucket)"
-          BACKEND_REGION="$(backendRegion)"
-          BACKEND_KEY="terraform-state/prod/${ENVIRONMENT}/${MODULE}/terraform.tfstate"
-          EXPECTED_ACCOUNT_ID="$(expectedAccountId)"
-
-          ENV_ROOT="$(Build.SourcesDirectory)/environments/${ENVIRONMENT}"
-          TF_ROOT="$ENV_ROOT/$MODULE"
-          PLAN_FILE="$PLAN_DIR/${ENVIRONMENT}-${MODULE}.tfplan"
-          umask 077
-
-
-          echo "Environment: $ENVIRONMENT"
-          echo "Module: $MODULE"
-          echo "Action: $ACTION"
-          echo "Terraform root: $TF_ROOT"
-          echo "Terraform state: s3://$BACKEND_BUCKET/$BACKEND_KEY"
-
-          ACTUAL_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-          if [[ "$ACTUAL_ACCOUNT_ID" != "$EXPECTED_ACCOUNT_ID" ]]; then
-            echo "ERROR: Unexpected AWS account: $ACTUAL_ACCOUNT_ID"
-            exit 1
-          fi
-
-          # Each backend key must have an independent Terraform root.
-          # Never fall back to the shared environment root.
-          if [[ ! -d "$TF_ROOT" ]] || ! compgen -G "$TF_ROOT/*.tf" > /dev/null; then
-            echo "ERROR: Isolated Terraform root not found: $TF_ROOT"
-            echo "Create or configure the isolated root before deployment."
-            exit 1
-          fi
-
-          # 'all' must not own resources already managed by module states.
-          if [[ "$MODULE" == "all" && "$ACTION" == "apply" ]]; then
-            echo "ERROR: Apply for all is blocked to avoid duplicate state ownership."
-            echo "Deploy individual isolated modules in dependency order."
-            exit 1
-          fi
-
-          aws s3api head-bucket --bucket "$BACKEND_BUCKET" --region "$BACKEND_REGION"
-          cd "$TF_ROOT"
-
-          test -s "$PLAN_FILE"
-          cmp .terraform.lock.hcl "$PLAN_DIR/.terraform.lock.hcl"
-          terraform init \
-            -lockfile=readonly \
-            -input=false \
-            -reconfigure \
-            -backend-config="bucket=$BACKEND_BUCKET" \
-            -backend-config="key=$BACKEND_KEY" \
-            -backend-config="region=$BACKEND_REGION" \
-            -backend-config="encrypt=true" \
-            -backend-config="use_lockfile=true"
-
-          terraform apply -input=false -no-color -lock-timeout=300s "$PLAN_FILE"
-          echo "Remote state location: s3://$BACKEND_BUCKET/$BACKEND_KEY"
-          aws s3api head-object --bucket "$BACKEND_BUCKET" --key "$BACKEND_KEY" --region "$BACKEND_REGION" --query '{LastModified:LastModified,Size:ContentLength}' --output table
-      env:
-        PLAN_DIR: $(Pipeline.Workspace)/terraform-plan
+                - task: AWSShellScript@1
+                  displayName: Terraform Init and Apply Saved Plan
+                  inputs:
+                    awsCredentials: ${{ variables.awsServiceConnection }}
+                    regionName: $(awsRegion)
+                    scriptType: filePath
+                    filePath: $(Build.SourcesDirectory)/scripts-prod/prod-terraform.sh
+                    arguments: apply ${{ parameters.targetEnvironment }}
+                  env:
+                    PLAN_DIR: $(Pipeline.Workspace)/terraform-plan
+                    PROD_TF_BACKEND_KEY: $(PROD_TF_BACKEND_KEY)

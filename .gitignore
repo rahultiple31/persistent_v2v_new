@@ -38,3 +38,4 @@ webapp/frontend-config.js
 !environments/dev/metadata/BTSGSD-lex-QueueFlow-Callback-dev_lambda/lambda_function.zip
 !environments/dev/metadata/conversionOfQueueMetrics-dev_lambda/lambda_function.zip
 __pycache__/
+!environments/prod-us/.terraform.lock.hcl
