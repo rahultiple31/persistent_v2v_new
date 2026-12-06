@@ -1,0 +1,242 @@
+name: BTSGSD-Stage-Infrastructure
+trigger: none
+pr: none
+
+parameters:
+  - name: targetModule
+    displayName: Terraform module
+    type: string
+    default: lambda_core_security_group
+    values:
+      - lambda_core_security_group
+
+  - name: targetEnvironment
+    displayName: Target environment
+    type: string
+    default: prod-us
+    values:
+      - prod-us
+
+variables:
+  terraformVersion: '1.10.5'
+  awsRegion: 'us-east-1'
+  backendBucket: 'terraform-tfstate-production-1-bucket-10232'
+  backendRegion: 'us-east-1'
+  expectedAccountId: '142737100710'
+  terraformDirectory: 'environments/${{ parameters.targetEnvironment }}'
+  planArtifactName: 'terraform-plan-${{ parameters.targetEnvironment }}-${{ parameters.targetModule }}'
+
+  backendKey: 'prod-us/terraform.tfstate'
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: TerraformPlan
+    displayName: Terraform Plan
+    condition: eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    jobs:
+      - job: Plan
+        steps:
+          - checkout: self
+            clean: true
+          - task: TerraformInstaller@1
+            displayName: Install Terraform
+            inputs:
+              terraformVersion: $(terraformVersion)
+          - bash: |
+              set -euo pipefail
+              umask 077
+              if [[ -z "${AWS_OIDC_ROLE_ARN:-}" || "$AWS_OIDC_ROLE_ARN" == \$\(* ]]; then
+                echo "Configure AWS_PROD_OIDC_ROLE_ARN for this pipeline." >&2
+                exit 1
+              fi
+              source scripts/aws-oidc.sh
+              account=$(aws sts get-caller-identity --query Account --output text)
+              if [[ "$account" != "$EXPECTED_AWS_ACCOUNT_ID" ]]; then
+                echo "Unexpected AWS account: $account" >&2
+                exit 1
+              fi
+
+              aws s3api head-object --bucket "$TF_BACKEND_BUCKET" --key "$TF_BACKEND_KEY" \
+                --region "$TF_BACKEND_REGION" >/dev/null
+
+              raw_inputs=$(mktemp)
+              plan_inputs=$(mktemp --suffix=.tfvars.json)
+              trap 'rm -f -- "$raw_inputs" "$plan_inputs" "$AWS_WEB_IDENTITY_TOKEN_FILE"' EXIT
+              input_uri=''
+              inputs_root="s3://$TF_BACKEND_BUCKET/terraform-state/prod"
+              for prefix in "${PROD_US_TF_INPUTS_S3_URI:-}" "${PROD_US_TF_INPUTS_FALLBACK_S3_URI:-}" \
+                "s3://$TF_BACKEND_BUCKET/${TF_BACKEND_KEY%/*}" \
+                "$inputs_root/$TARGET_ENVIRONMENT/all" "$inputs_root/$AWS_REGION/prod_foundation" \
+                "$inputs_root/$TARGET_ENVIRONMENT/prod_foundation" "$inputs_root/$AWS_REGION/all"; do
+                [[ -n "$prefix" && "$prefix" != \$\(* ]] || continue
+                prefix="${prefix//<targetEnvironment>/$TARGET_ENVIRONMENT}"
+                prefix="${prefix//<Target_environment>/$TARGET_ENVIRONMENT}"
+                prefix="${prefix//<targetModule>/prod_foundation}"
+                prefix="${prefix//<Terraform_module>/prod_foundation}"
+                prefix="${prefix%/}"
+                prefix="${prefix%/terraform.tfstate}"
+                uri="$prefix/$TARGET_ENVIRONMENT.tfvars.json"
+                if aws s3 cp "$uri" "$raw_inputs" --only-show-errors && [[ -s "$raw_inputs" ]]; then
+                  input_uri="$uri"
+                  break
+                fi
+              done
+              if [[ -z "$input_uri" ]]; then
+                echo "Could not retrieve $TARGET_ENVIRONMENT.tfvars.json from S3." >&2
+                exit 1
+              fi
+
+              python3 - "$raw_inputs" "$plan_inputs" <<'PY'
+              import json
+              import sys
+              from pathlib import Path
+
+              def rename(values, old, new):
+                  if old in values:
+                      value = values.pop(old)
+                      if new in values and values[new] != value:
+                          raise SystemExit(f"Conflicting Terraform input keys: {old} and {new}")
+                      values[new] = value
+
+              source, destination = map(Path, sys.argv[1:])
+              inputs = json.loads(source.read_text(encoding="utf-8"))
+              if not isinstance(inputs, dict) or not inputs:
+                  raise SystemExit("Terraform inputs must be a non-empty JSON object.")
+              rename(inputs, "prod_us_v2v", "prod_us_prod")
+              rename(inputs, "prod_us_v2v_network", "prod_us_prod_network")
+              rename(inputs, "v2v_runtime_settings", "prod_runtime_settings")
+              if isinstance(inputs.get("prod_runtime_settings"), dict):
+                  rename(inputs["prod_runtime_settings"], "v2v_dist_path", "prod_dist_path")
+              destination.write_text(json.dumps(inputs), encoding="utf-8")
+              PY
+
+              cd "$TF_ROOT"
+              mkdir -p "$PLAN_ARTIFACT_DIR"
+              terraform init -reconfigure -input=false \
+                -backend-config="bucket=$TF_BACKEND_BUCKET" -backend-config="key=$TF_BACKEND_KEY" \
+                -backend-config="region=$TF_BACKEND_REGION" -backend-config=encrypt=true \
+                -backend-config=use_lockfile=true
+              terraform validate
+              terraform plan -input=false -lock-timeout=5m \
+                -var-file="$plan_inputs" -target="$TERRAFORM_RESOURCE_TARGET" \
+                -out="$PLAN_ARTIFACT_DIR/tfplan"
+
+              if ! terraform show -json "$PLAN_ARTIFACT_DIR/tfplan" | jq -e --arg target "$TERRAFORM_RESOURCE_TARGET" \
+                'all(.resource_changes[]?; .mode != "managed" or .address == $target or .change.actions == ["no-op"])' >/dev/null; then
+                echo "Terraform plan must change only $TERRAFORM_RESOURCE_TARGET." >&2
+                exit 1
+              fi
+
+              cp .terraform.lock.hcl "$PLAN_ARTIFACT_DIR/"
+              printf '%s\n' "$TF_BACKEND_KEY" > "$PLAN_ARTIFACT_DIR/backend-key"
+              git rev-parse HEAD > "$PLAN_ARTIFACT_DIR/source-version"
+              printf '%s\n' "$input_uri" > "$PLAN_ARTIFACT_DIR/input-uri"
+              sha256sum "$raw_inputs" | cut -d ' ' -f 1 > "$PLAN_ARTIFACT_DIR/input-sha256"
+            displayName: Plan Lambda core security group
+            workingDirectory: $(Build.SourcesDirectory)
+            env:
+              TF_BACKEND_BUCKET: $(backendBucket)
+              TF_BACKEND_KEY: $(backendKey)
+              TF_BACKEND_REGION: $(backendRegion)
+              TF_ROOT: $(terraformDirectory)
+              PLAN_ARTIFACT_DIR: $(Build.ArtifactStagingDirectory)/terraform-plan
+              TF_IN_AUTOMATION: 'true'
+              AWS_REGION: $(awsRegion)
+              AWS_OIDC_ROLE_ARN: $(AWS_PROD_OIDC_ROLE_ARN)
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+              SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+              EXPECTED_AWS_ACCOUNT_ID: $(expectedAccountId)
+              TARGET_ENVIRONMENT: ${{ parameters.targetEnvironment }}
+              TERRAFORM_RESOURCE_TARGET: 'aws_security_group.lambda_core[0]'
+              PROD_US_TF_INPUTS_S3_URI: $(PROD_US_TF_INPUTS_S3_URI)
+              PROD_US_TF_INPUTS_FALLBACK_S3_URI: $(PROD_US_TF_INPUTS_FALLBACK_S3_URI)
+          - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
+            displayName: Publish saved Terraform plan
+            artifact: $(planArtifactName)
+
+  - stage: Terraformapply
+    displayName: Terraform apply
+    dependsOn: TerraformPlan
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    trigger: manual
+    jobs:
+      - deployment: ProdEnvironment
+        displayName: Check production environment
+        environment: prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
+      - job: apply
+        dependsOn: ProdEnvironment
+        steps:
+          - checkout: self
+            clean: true
+          - task: TerraformInstaller@1
+            displayName: Install Terraform
+            inputs:
+              terraformVersion: $(terraformVersion)
+          - download: current
+            displayName: Download saved Terraform plan
+            artifact: $(planArtifactName)
+          - bash: |
+              set -euo pipefail
+              umask 077
+              if [[ -z "${AWS_OIDC_ROLE_ARN:-}" || "$AWS_OIDC_ROLE_ARN" == \$\(* ]]; then
+                echo "Configure AWS_PROD_OIDC_ROLE_ARN for this pipeline." >&2
+                exit 1
+              fi
+              source scripts/aws-oidc.sh
+              account=$(aws sts get-caller-identity --query Account --output text)
+              if [[ "$account" != "$EXPECTED_AWS_ACCOUNT_ID" ]]; then
+                echo "Unexpected AWS account: $account" >&2
+                exit 1
+              fi
+
+              if [[ ! -s "$PLAN_ARTIFACT_DIR/tfplan" ]]; then
+                echo "The saved Terraform plan from TerraformPlan is missing." >&2
+                exit 1
+              fi
+              if ! cmp -s "$PLAN_ARTIFACT_DIR/backend-key" <(printf '%s\n' "$TF_BACKEND_KEY"); then
+                echo "The Terraform backend key differs from the saved plan." >&2
+                exit 1
+              fi
+              if ! cmp -s "$PLAN_ARTIFACT_DIR/source-version" <(git rev-parse HEAD); then
+                echo "The source revision differs from the saved plan." >&2
+                exit 1
+              fi
+
+              raw_inputs=$(mktemp)
+              trap 'rm -f -- "$raw_inputs" "$AWS_WEB_IDENTITY_TOKEN_FILE"' EXIT
+              aws s3 cp "$(cat "$PLAN_ARTIFACT_DIR/input-uri")" "$raw_inputs" --only-show-errors
+              if ! sha256sum "$raw_inputs" | cut -d ' ' -f 1 | cmp -s - "$PLAN_ARTIFACT_DIR/input-sha256"; then
+                echo "Terraform inputs changed after Plan. Run TerraformPlan again." >&2
+                exit 1
+              fi
+
+              aws s3api head-object --bucket "$TF_BACKEND_BUCKET" --key "$TF_BACKEND_KEY" \
+                --region "$TF_BACKEND_REGION" >/dev/null
+              cd "$TF_ROOT"
+              cp "$PLAN_ARTIFACT_DIR/.terraform.lock.hcl" .
+              terraform init -reconfigure -input=false -lockfile=readonly \
+                -backend-config="bucket=$TF_BACKEND_BUCKET" -backend-config="key=$TF_BACKEND_KEY" \
+                -backend-config="region=$TF_BACKEND_REGION" -backend-config=encrypt=true \
+                -backend-config=use_lockfile=true
+              terraform apply -input=false -lock-timeout=5m "$PLAN_ARTIFACT_DIR/tfplan"
+            displayName: Apply saved Terraform plan
+            workingDirectory: $(Build.SourcesDirectory)
+            env:
+              TF_BACKEND_BUCKET: $(backendBucket)
+              TF_BACKEND_KEY: $(backendKey)
+              TF_BACKEND_REGION: $(backendRegion)
+              TF_ROOT: $(terraformDirectory)
+              PLAN_ARTIFACT_DIR: $(Pipeline.Workspace)/$(planArtifactName)
+              TF_IN_AUTOMATION: 'true'
+              AWS_REGION: $(awsRegion)
+              AWS_OIDC_ROLE_ARN: $(AWS_PROD_OIDC_ROLE_ARN)
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+              SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+              EXPECTED_AWS_ACCOUNT_ID: $(expectedAccountId)
