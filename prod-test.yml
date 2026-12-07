@@ -58,9 +58,6 @@ stages:
                 exit 1
               fi
 
-              aws s3api head-object --bucket "$TF_BACKEND_BUCKET" --key "$TF_BACKEND_KEY" \
-                --region "$TF_BACKEND_REGION" >/dev/null
-
               raw_inputs=$(mktemp)
               plan_inputs=$(mktemp --suffix=.tfvars.json)
               trap 'rm -f -- "$raw_inputs" "$plan_inputs" "$AWS_WEB_IDENTITY_TOKEN_FILE"' EXIT
@@ -114,13 +111,16 @@ stages:
 
               cd "$TF_ROOT"
               mkdir -p "$PLAN_ARTIFACT_DIR"
+              printf 'Terraform state: s3://%s/%s (%s)\n' "$TF_BACKEND_BUCKET" "$TF_BACKEND_KEY" "$TF_BACKEND_REGION"
               terraform init -reconfigure -input=false \
                 -backend-config="bucket=$TF_BACKEND_BUCKET" -backend-config="key=$TF_BACKEND_KEY" \
                 -backend-config="region=$TF_BACKEND_REGION" -backend-config=encrypt=true \
                 -backend-config=use_lockfile=true
               terraform validate
+              # Terraform needs both addresses to plan an existing group move.
               terraform plan -input=false -lock-timeout=5m \
-                -var-file="$plan_inputs" -target="$TERRAFORM_RESOURCE_TARGET" \
+                -var-file="$plan_inputs" -target='aws_security_group.lambda_core[0]' \
+                -target="$TERRAFORM_RESOURCE_TARGET" \
                 -out="$PLAN_ARTIFACT_DIR/tfplan"
 
               if ! terraform show -json "$PLAN_ARTIFACT_DIR/tfplan" | jq -e --arg target "$TERRAFORM_RESOURCE_TARGET" \
@@ -149,7 +149,7 @@ stages:
               SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
               EXPECTED_AWS_ACCOUNT_ID: $(expectedAccountId)
               TARGET_ENVIRONMENT: ${{ parameters.targetEnvironment }}
-              TERRAFORM_RESOURCE_TARGET: 'aws_security_group.lambda_core[0]'
+              TERRAFORM_RESOURCE_TARGET: 'module.prod_lambda_core_security_group[0].aws_security_group.lambda_core'
               PROD_US_TF_INPUTS_S3_URI: $(PROD_US_TF_INPUTS_S3_URI)
               PROD_US_TF_INPUTS_FALLBACK_S3_URI: $(PROD_US_TF_INPUTS_FALLBACK_S3_URI)
           - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
@@ -160,10 +160,22 @@ stages:
     displayName: Terraform apply
     dependsOn: TerraformPlan
     condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
-    trigger: manual
     jobs:
+      - job: ReviewPlan
+        displayName: Review saved Terraform plan
+        pool: server
+        timeoutInMinutes: 1500
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 1440
+            inputs:
+              notifyUsers: ''
+              allowApproversToApproveTheirOwnRuns: true
+              instructions: Review the TerraformPlan output for BTSGSD-PROD-US-LAMBDA-core-sg, then select Resume to apply the saved plan.
+              onTimeout: reject
       - deployment: ProdEnvironment
         displayName: Check production environment
+        dependsOn: ReviewPlan
         environment: prod
         strategy:
           runOnce:
@@ -217,10 +229,9 @@ stages:
                 exit 1
               fi
 
-              aws s3api head-object --bucket "$TF_BACKEND_BUCKET" --key "$TF_BACKEND_KEY" \
-                --region "$TF_BACKEND_REGION" >/dev/null
               cd "$TF_ROOT"
               cp "$PLAN_ARTIFACT_DIR/.terraform.lock.hcl" .
+              printf 'Terraform state: s3://%s/%s (%s)\n' "$TF_BACKEND_BUCKET" "$TF_BACKEND_KEY" "$TF_BACKEND_REGION"
               terraform init -reconfigure -input=false -lockfile=readonly \
                 -backend-config="bucket=$TF_BACKEND_BUCKET" -backend-config="key=$TF_BACKEND_KEY" \
                 -backend-config="region=$TF_BACKEND_REGION" -backend-config=encrypt=true \

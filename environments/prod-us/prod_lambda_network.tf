@@ -1,18 +1,8 @@
 locals {
   create_lambda_core_group = var.prod_us_prod_network.lambda_core_security_group_id == null
   lambda_core_group_id = local.create_lambda_core_group ? (
-    aws_security_group.lambda_core[0].id
+    module.prod_lambda_core_security_group[0].security_group_id
   ) : var.prod_us_prod_network.lambda_core_security_group_id
-}
-
-resource "aws_security_group" "lambda_core" {
-  count    = local.create_lambda_core_group ? 1 : 0
-  provider = aws.us_east_1
-
-  name        = "${local.prod_name_prefix}-LAMBDA-core-sg"
-  description = "Connect Lambdas - AWS services only"
-  vpc_id      = var.prod_us_prod_network.vpc_id
-  tags        = merge(local.prod_tags, { Name = "${local.prod_name_prefix}-LAMBDA-core-sg" })
 }
 
 resource "aws_vpc_security_group_egress_rule" "lambda_core_endpoints" {

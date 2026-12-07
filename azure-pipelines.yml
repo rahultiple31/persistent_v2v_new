@@ -1,0 +1,127 @@
+name: BTSGSD-Infrastructure
+trigger: none
+pr: none
+
+parameters:
+  - name: targetModule
+    displayName: Target module or deployment group
+    type: string
+    default: security-group
+    values:
+      - security-group
+  - name: terraformAction
+    displayName: Terraform action
+    type: string
+    default: plan
+    values:
+      - plan
+      - apply
+
+variables:
+  terraformVersion: '1.10.5'
+  awsRegion: 'us-east-1'
+  backendBucket: 'terraform-tfstate-production-1-bucket-10232'
+  backendRegion: 'us-east-1'
+  expectedAccountId: '142737100710'
+  awsServiceConnection: 'AWS_PROD_OIDC_ROLE_ARN'
+  terraformRoot: 'environments/prod-test/stacks/security_group'
+  backendKey: 'terraform-state/prod-test/us-east-1/security_group/terraform.tfstate'
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+stages:
+  - stage: TerraformPlan
+    displayName: Terraform Plan
+    jobs:
+      - job: Plan
+        steps:
+          - checkout: self
+            clean: true
+          - bash: |
+              set -euo pipefail
+              curl -fsSL "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip" -o /tmp/terraform.zip
+              unzip -o /tmp/terraform.zip -d /tmp/terraform-bin
+              sudo install /tmp/terraform-bin/terraform /usr/local/bin/terraform
+              terraform version
+            displayName: Install Terraform
+          - task: AWSShellScript@1
+            displayName: Terraform Init, Validate and Plan
+            inputs:
+              awsCredentials: '${{ variables.awsServiceConnection }}'
+              regionName: '$(awsRegion)'
+              scriptType: inline
+              inlineScript: |
+                set -euo pipefail
+                export TF_IN_AUTOMATION=true TF_INPUT=false
+                TF_ROOT="$(Build.SourcesDirectory)/$(terraformRoot)"
+                CURRENT_ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+                if [ "$CURRENT_ACCOUNT" != "$(expectedAccountId)" ]; then
+                  echo "ERROR: Incorrect AWS account: $CURRENT_ACCOUNT"
+                  exit 1
+                fi
+                test -f "$TF_ROOT/backend.tf"
+                cd "$TF_ROOT"
+                terraform init -input=false -reconfigure \
+                  -backend-config="bucket=$(backendBucket)" \
+                  -backend-config="key=$(backendKey)" \
+                  -backend-config="region=$(backendRegion)"
+                terraform validate
+                terraform plan -input=false -lock-timeout=5m -out=tfplan
+                PLAN_DIR="$(Build.ArtifactStagingDirectory)/terraform-plan"
+                mkdir -p "$PLAN_DIR"
+                cp tfplan .terraform.lock.hcl "$PLAN_DIR/"
+          - task: PublishPipelineArtifact@1
+            displayName: Publish Terraform Plan
+            inputs:
+              targetPath: '$(Build.ArtifactStagingDirectory)/terraform-plan'
+              artifact: terraform-plan
+              publishLocation: pipeline
+
+  - stage: TerraformApply
+    displayName: Terraform Apply
+    dependsOn: TerraformPlan
+    condition: and(succeeded(), eq('${{ parameters.terraformAction }}', 'apply'))
+    jobs:
+      - job: Apply
+        steps:
+          - checkout: self
+            clean: true
+          - bash: |
+              set -euo pipefail
+              curl -fsSL "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip" -o /tmp/terraform.zip
+              unzip -o /tmp/terraform.zip -d /tmp/terraform-bin
+              sudo install /tmp/terraform-bin/terraform /usr/local/bin/terraform
+              terraform version
+            displayName: Install Terraform
+          - task: DownloadPipelineArtifact@2
+            displayName: Download Terraform Plan
+            inputs:
+              buildType: current
+              artifactName: terraform-plan
+              targetPath: '$(Pipeline.Workspace)/terraform-plan'
+          - task: AWSShellScript@1
+            displayName: Terraform Init and Apply
+            inputs:
+              awsCredentials: '${{ variables.awsServiceConnection }}'
+              regionName: '$(awsRegion)'
+              scriptType: inline
+              inlineScript: |
+                set -euo pipefail
+                export TF_IN_AUTOMATION=true TF_INPUT=false
+                TF_ROOT="$(Build.SourcesDirectory)/$(terraformRoot)"
+                CURRENT_ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+                if [ "$CURRENT_ACCOUNT" != "$(expectedAccountId)" ]; then
+                  echo "ERROR: Incorrect AWS account: $CURRENT_ACCOUNT"
+                  exit 1
+                fi
+                test -f "$TF_ROOT/backend.tf"
+                cd "$TF_ROOT"
+                PLAN_DIR="$(Pipeline.Workspace)/terraform-plan"
+                cp "$PLAN_DIR/tfplan" "$PLAN_DIR/.terraform.lock.hcl" ./
+                terraform init -input=false -reconfigure -lockfile=readonly \
+                  -backend-config="bucket=$(backendBucket)" \
+                  -backend-config="key=$(backendKey)" \
+                  -backend-config="region=$(backendRegion)"
+                terraform apply -input=false -lock-timeout=5m tfplan
+                terraform output
