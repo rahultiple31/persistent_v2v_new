@@ -30,21 +30,3 @@ module "connect_us_east_1" {
   admin_user_username   = var.connect_admin_username
   admin_user_email      = var.connect_admin_email
 }
-
-module "prod_lambda_core_security_group" {
-  source = "../../modules-prod/prod_lambda_core_security_group"
-  count  = local.create_lambda_core_group ? 1 : 0
-
-  providers = {
-    aws = aws.us_east_1
-  }
-
-  name   = "${local.prod_name_prefix}-LAMBDA-core-sg"
-  vpc_id = var.prod_us_prod_network.vpc_id
-  tags   = local.prod_tags
-}
-
-moved {
-  from = aws_security_group.lambda_core[0]
-  to   = module.prod_lambda_core_security_group[0].aws_security_group.lambda_core
-}

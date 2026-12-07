@@ -1,5 +1,5 @@
+# Supply prod_us_account_id for the target account before running Terraform plan.
 environment                = "prod"
-prod_us_account_id         = "142737100710"
 project_name               = "btsgsd"
 aws_region                 = "us-east-1"
 contact_center_alias       = "btsgsd"
