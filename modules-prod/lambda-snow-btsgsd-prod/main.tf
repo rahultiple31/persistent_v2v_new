@@ -18,7 +18,7 @@ data "external" "capacity" {
 data "archive_file" "snow" {
   type        = "zip"
   source_dir  = "${path.module}/src"
-  output_path = "${path.root}/metadata/lambda-snow-btsgsd-prod/${var.function_name}.zip"
+  output_path = "${path.root}/metadata/lambda/${var.function_name}.zip"
 }
 
 resource "aws_cloudwatch_log_group" "snow" {

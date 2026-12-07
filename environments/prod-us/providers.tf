@@ -6,6 +6,26 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.21.0"
     }
+
+    awscc = {
+      source  = "hashicorp/awscc"
+      version = "~> 1.0"
+    }
+
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.0"
+    }
+
+    external = {
+      source  = "hashicorp/external"
+      version = "~> 2.3"
+    }
+
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.13"
+    }
   }
 }
 
@@ -17,4 +37,9 @@ provider "aws" {
   default_tags {
     tags = local.common_tags
   }
+}
+
+provider "awscc" {
+  alias  = "us_east_1"
+  region = var.aws_region
 }

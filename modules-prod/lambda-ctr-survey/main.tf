@@ -1,7 +1,7 @@
 data "archive_file" "survey" {
   type        = "zip"
   source_file = var.source_file == null ? "${path.module}/src/lambda_function_ctr_.py" : var.source_file
-  output_path = "${path.root}/metadata/${var.function_name}.zip"
+  output_path = "${path.root}/metadata/lambda/${var.function_name}.zip"
 }
 
 module "application_signals" {

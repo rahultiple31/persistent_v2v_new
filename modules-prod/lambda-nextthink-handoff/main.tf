@@ -77,7 +77,7 @@ data "external" "capacity" {
 data "archive_file" "handoff" {
   type        = "zip"
   source_dir  = "${path.module}/src"
-  output_path = "${path.root}/metadata/lambda-nextthink-handoff/${local.function_name}.zip"
+  output_path = "${path.root}/metadata/lambda/${local.function_name}.zip"
 }
 
 resource "aws_cloudwatch_log_group" "handoff" {

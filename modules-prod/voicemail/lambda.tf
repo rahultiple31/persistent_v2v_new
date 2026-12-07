@@ -107,7 +107,7 @@ data "archive_file" "function" {
 
   type        = "zip"
   source_dir  = "${path.module}/src/${each.key}"
-  output_path = "${path.root}/metadata/voicemail/${each.key}.zip"
+  output_path = "${path.root}/metadata/lambda/${local.function_names[each.key]}.zip"
 }
 
 resource "aws_cloudwatch_log_group" "function" {

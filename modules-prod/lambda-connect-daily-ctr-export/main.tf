@@ -3,7 +3,7 @@ data "archive_file" "export" {
   type                    = "zip"
   source_content          = file(var.source_file == null ? "${path.module}/src/lambda_function_ctr_export.py" : var.source_file)
   source_content_filename = "${split(".", var.handler)[0]}.py"
-  output_path             = "${path.root}/metadata/lambda-connect-daily-ctr-export/${var.function_name}.zip"
+  output_path             = "${path.root}/metadata/lambda/${var.function_name}.zip"
 }
 
 module "application_signals" {

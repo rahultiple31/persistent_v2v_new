@@ -12,7 +12,7 @@ data "archive_file" "lambda" {
   type             = "zip"
   source_file      = "${path.module}/src/lambda_function.py"
   output_file_mode = "0644"
-  output_path      = "${path.module}/lambda_function.zip"
+  output_path      = "${path.root}/metadata/lambda/${local.function_name}.zip"
 }
 
 resource "aws_cloudwatch_log_group" "lambda" {
