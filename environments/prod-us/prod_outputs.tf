@@ -1,4 +1,4 @@
-
+/**
 output "prod_connect" {
   description = "Retained production Connect flows, queues, views, and external voicemail quick connect."
   value = {
@@ -18,6 +18,7 @@ output "prod_connect" {
     external_voicemail_arn    = module.external_vms[0].external_vm_arn
   }
 }
+**/
 
 /**
 output "prod_lex" {

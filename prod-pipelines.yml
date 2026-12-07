@@ -25,6 +25,45 @@ parameters:
     values:
       - connect
       - s3_v2v
+      - iam-ctr
+      - abbvie_views
+      - agent_to_agent_transfer_flow
+      - agentcore_gateway
+      - ai_agent_tools
+      - aiagent_survey_flow
+      - BTSGSD-lex-QueueFlow-Callback-prod
+      - BTSGSD-lex-yesNo-prod
+      - btsgsd-Main-IB-Flow
+      - connect_ai_agent
+      - connect_external_vms
+      - connect_flow_resource
+      - connect_Integrations
+      - connect_views
+      - connect-data-table
+      - connect-queue
+      - connect-resources
+      - connect-us
+      - conversionOfQueueMetrics-prod
+      - customer_queue_flow
+      - lambda-application-signals
+      - lambda-connect-daily-ctr-consolidation
+      - lambda-connect-daily-ctr-export
+      - lambda-ctr-survey
+      - lambda-nextthink-handoff
+      - lambda-servicenow-interaction
+      - lambda-snow-btsgsd-prod
+      - lex_bot
+      - monitoring
+      - outbound_whisper_flow
+      - prod_lambda_core_security_group
+      - silence_guard-prod
+      - ssm_v2v
+      - support_agent_tools_access
+      - UpdateSessionAttributes-prod
+      - v2v-connect-data-table
+      - v2v-foundation
+      - views_lambda
+      - voicemail
 
   - name: terraformAction
     displayName: Terraform action
