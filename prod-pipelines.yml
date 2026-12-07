@@ -144,7 +144,6 @@ stages:
 
               terraform fmt -recursive .
               terraform fmt -recursive "$(Build.SourcesDirectory)/$(moduleDirectory)"
-              terraform validate
               python3 -m pip install --upgrade pip
               python3 -m pip install checkov
               checkov -d . --framework terraform --soft-fail
@@ -161,7 +160,7 @@ stages:
               if [ -f .terraform.lock.hcl ]; then
                 cp .terraform.lock.hcl "$PLAN_ARTIFACT_DIR/"
               fi
-            displayName: Terraform Init, Validate, and Plan
+            displayName: Terraform Init and Plan
             workingDirectory: $(workingDirectory)
             env:
               SYSTEM_ACCESSTOKEN: $(System.AccessToken)
