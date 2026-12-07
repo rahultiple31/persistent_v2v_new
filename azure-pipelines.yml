@@ -192,15 +192,18 @@ stages:
                 terraform validate
 
                 # Terraform Plan
-                terraform plan \
-                  -input=false \
-                  -lock-timeout=5m \
-                  -out=tfplan
+                TERRAFORM_ACTION='${{ parameters.terraformAction }}'
+                PLAN_ARGS=(-input=false -lock-timeout=5m -out=tfplan)
+                if [[ "$TERRAFORM_ACTION" == "destroy" ]]; then
+                  PLAN_ARGS+=(-destroy)
+                fi
+                terraform plan "${PLAN_ARGS[@]}"
 
                 # Prepare Terraform Plan artifact
                 mkdir -p "$PLAN_DIR"
 
                 cp tfplan "$PLAN_DIR/tfplan"
+                printf '%s\n' "$TERRAFORM_ACTION" > "$PLAN_DIR/action.txt"
 
                 cp .terraform.lock.hcl \
                   "$PLAN_DIR/.terraform.lock.hcl"
@@ -597,7 +600,12 @@ stages:
                   exit 1
                 fi
 
-                if [ "$(cat "$PLAN_DIR/action.txt")" != "destroy" ]; then
+                if [ ! -f "$PLAN_DIR/action.txt" ]; then
+                  echo "ERROR: Terraform plan action file is missing. Queue a new destroy run from the updated pipeline."
+                  exit 1
+                fi
+
+                if [ "$(<"$PLAN_DIR/action.txt")" != "destroy" ]; then
                   echo "ERROR: Incorrect destroy plan action."
                   exit 1
                 fi
