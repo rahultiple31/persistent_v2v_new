@@ -23,6 +23,7 @@ parameters:
     type: string
     default: connect
     values:
+      - all
       - connect
       - s3_v2v
       - iam-ctr
@@ -91,9 +92,14 @@ variables:
   planArtifactName: 'terraform-plan-${{ parameters.targetEnvironment }}-${{ parameters.targetModule }}'
 
 stages:
+  - ${{ if and(eq(parameters.targetEnvironment, 'prod-us'), eq(parameters.targetModule, 'all')) }}:
+      - template: prod-us-all-stages.yml
+        parameters:
+          terraformAction: ${{ parameters.terraformAction }}
+
   - stage: plan
     displayName: Plan ${{ parameters.targetEnvironment }} ${{ parameters.targetModule }}
-    condition: eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    condition: and(eq(variables['Build.SourceBranch'], 'refs/heads/main'), not(and(eq('${{ parameters.targetEnvironment }}', 'prod-us'), eq('${{ parameters.targetModule }}', 'all'))))
     jobs:
       - job: terraform_plan
         displayName: Terraform Plan ${{ parameters.targetEnvironment }} ${{ parameters.targetModule }}
@@ -109,6 +115,11 @@ stages:
 
           - script: |
               set -euo pipefail
+
+              if [[ '${{ parameters.targetModule }}' == all ]]; then
+                echo 'The all target is available for prod-us.' >&2
+                exit 1
+              fi
 
               AWS_ROLE_ARN='$(AWS_PROD_OIDC_ROLE_ARN)'
 
@@ -176,7 +187,7 @@ stages:
   - stage: apply
     displayName: Apply ${{ parameters.targetEnvironment }} ${{ parameters.targetModule }}
     dependsOn: plan
-    condition: and(succeeded(), eq('${{ parameters.terraformAction }}', 'apply'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    condition: and(succeeded(), ne('${{ parameters.targetModule }}', 'all'), eq('${{ parameters.terraformAction }}', 'apply'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
     jobs:
       - deployment: terraform_apply
         displayName: Terraform Apply ${{ parameters.targetEnvironment }} ${{ parameters.targetModule }}

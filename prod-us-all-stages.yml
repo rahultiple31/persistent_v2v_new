@@ -1,0 +1,81 @@
+parameters:
+  - name: terraformAction
+    type: string
+
+stages:
+  - stage: PlanProdUsAll
+    displayName: Plan all eligible prod-us modules
+    condition: eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    jobs:
+      - job: Plan
+        timeoutInMinutes: 0
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+            clean: true
+          - task: TerraformInstaller@1
+            inputs:
+              terraformVersion: '1.10.5'
+          - bash: bash scripts/prod-us-all.sh plan
+            name: PlanModules
+            displayName: Plan each prod-us module
+            workingDirectory: $(Build.SourcesDirectory)
+            env:
+              ARTIFACT_ROOT: $(Build.ArtifactStagingDirectory)/prod-us-all
+              TF_BACKEND_BUCKET: $(backendBucket)
+              TF_BACKEND_REGION: $(backendRegion)
+              AWS_PROD_OIDC_ROLE_ARN: $(AWS_PROD_OIDC_ROLE_ARN)
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+              SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+              PROD_US_TF_INPUTS_S3_URI: $(PROD_US_TF_INPUTS_S3_URI)
+              PROD_US_TF_INPUTS_FALLBACK_S3_URI: $(PROD_US_TF_INPUTS_FALLBACK_S3_URI)
+              PROD_US_STATE_KEYS_JSON: $(PROD_US_STATE_KEYS_JSON)
+          - publish: $(Build.ArtifactStagingDirectory)/prod-us-all
+            artifact: terraform-plan-prod-us-all
+
+  - stage: ApplyProdUsAll
+    displayName: Apply approved prod-us plans
+    dependsOn: PlanProdUsAll
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), eq('${{ parameters.terraformAction }}', 'apply'), eq(dependencies.PlanProdUsAll.outputs['Plan.PlanModules.hasPlans'], 'true'))
+    jobs:
+      - job: Review
+        displayName: Review eligible and skipped modules
+        pool: server
+        timeoutInMinutes: 1500
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 1440
+            inputs:
+              notifyUsers: ''
+              instructions: Review the saved plans and skip reasons, then select Resume to apply.
+              onTimeout: reject
+
+      - deployment: Apply
+        dependsOn: Review
+        environment: prod-us
+        timeoutInMinutes: 0
+        pool:
+          vmImage: ubuntu-latest
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  clean: true
+                - download: none
+                - download: current
+                  artifact: terraform-plan-prod-us-all
+                - task: TerraformInstaller@1
+                  inputs:
+                    terraformVersion: '1.10.5'
+                - bash: bash scripts/prod-us-all.sh apply
+                  displayName: Apply eligible prod-us plans
+                  workingDirectory: $(Build.SourcesDirectory)
+                  env:
+                    ARTIFACT_ROOT: $(Pipeline.Workspace)/terraform-plan-prod-us-all
+                    TF_BACKEND_BUCKET: $(backendBucket)
+                    TF_BACKEND_REGION: $(backendRegion)
+                    AWS_PROD_OIDC_ROLE_ARN: $(AWS_PROD_OIDC_ROLE_ARN)
+                    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+                    SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)

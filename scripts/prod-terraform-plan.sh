@@ -3,6 +3,13 @@ set -euo pipefail
 
 backend_key="${TF_BACKEND_KEY}"
 terraform_root="${TF_ROOT}"
+bulk="${PROD_US_BULK:-false}"
+
+skip_module() {
+  printf '%s\n' "$1" > "$PLAN_ARTIFACT_DIR/skip-reason"
+  rm -f -- "$PLAN_ARTIFACT_DIR/tfplan"
+  exit 42
+}
 
 echo "Environment: $TARGET_ENVIRONMENT"
 echo "Module: $TARGET_MODULE"
@@ -98,6 +105,23 @@ fi
 
 mkdir -p "$PLAN_ARTIFACT_DIR"
 
+echo "Checking existing production state..."
+
+if ! state_error=$(aws s3api head-object \
+  --bucket "${TF_BACKEND_BUCKET}" \
+  --key "$backend_key" \
+  --region "${TF_BACKEND_REGION}" \
+  2>&1 >/dev/null); then
+  if [[ "$bulk" == true && "$state_error" == *'(404) when calling the HeadObject operation'* ]]; then
+    skip_module "No existing Terraform state at $backend_key."
+  fi
+  printf '%s\n' "$state_error" >&2
+  printf 'ERROR: Production state for %s is missing or inaccessible at s3://%s/%s\n' \
+    "$TARGET_MODULE" "${TF_BACKEND_BUCKET}" "$backend_key" >&2
+  echo "Verify IAM access or migrate the existing resources into the selected state key before rerunning." >&2
+  exit 1
+fi
+
 input_args=()
 target_args=()
 
@@ -173,6 +197,9 @@ if [[ "$TARGET_ENVIRONMENT" == prod-us ]]; then
   done
 
   if [[ -z "$selected_uri" ]]; then
+    if [[ "$bulk" == true ]]; then
+      skip_module 'The approved prod-us.tfvars.json input bundle is missing or empty.'
+    fi
     echo "ERROR: prod-us.tfvars.json is missing or empty." >&2
     echo "Checked S3 object locations:" >&2
     printf '  %s\n' "${checked_uris[@]}" >&2
@@ -262,21 +289,6 @@ PY
   ) > "$PLAN_ARTIFACT_DIR/prod-us-inputs.sha256"
 
 fi
-
-echo "Checking existing production state..."
-
-aws s3api head-object \
-  --bucket "${TF_BACKEND_BUCKET}" \
-  --key "$backend_key" \
-  --region "${TF_BACKEND_REGION}" \
-  > /dev/null || {
-
-    printf 'ERROR: Production state for %s is missing or inaccessible at s3://%s/%s\n' \
-      "$TARGET_MODULE" "${TF_BACKEND_BUCKET}" "$backend_key" >&2
-    echo "Verify IAM access or migrate the existing resources into the selected state key before rerunning." >&2
-
-    exit 1
-  }
 
 echo "Running Terraform Init..."
 
@@ -371,6 +383,16 @@ PY
 
   target_args+=("-target=module.${TARGET_MODULE}")
 
+  if [[ "$bulk" == true ]]; then
+    case "$TARGET_MODULE" in
+      prod_lambda_core_security_group) target_args+=('-target=aws_security_group.lambda_core[0]') ;;
+      prod_connect_data_tables) target_args+=('-target=module.v2v_connect_data_tables') ;;
+      prod_foundation) target_args+=('-target=module.v2v_foundation') ;;
+      s3_prod) target_args+=('-target=module.s3_v2v') ;;
+      ssm_prod) target_args+=('-target=module.ssm_v2v') ;;
+    esac
+  fi
+
 else
 
   echo "Full environment deployment selected."
@@ -379,12 +401,66 @@ fi
 
 echo "Running Terraform Plan..."
 
-terraform plan \
-  -input=false \
-  -lock-timeout=5m \
-  "${input_args[@]}" \
-  "${target_args[@]}" \
+plan_args=(
+  -input=false
+  -lock-timeout=5m
+  "${input_args[@]}"
+  "${target_args[@]}"
   -out="$PLAN_ARTIFACT_DIR/tfplan"
+)
+if [[ "$bulk" == true ]]; then
+  events="$input_dir/terraform-plan.jsonl"
+  if terraform plan -json "${plan_args[@]}" > "$events"; then
+    terraform show -no-color "$PLAN_ARTIFACT_DIR/tfplan"
+  else
+    status=0
+    python3 - "$events" <<'PY' || status=$?
+import json
+from pathlib import Path
+import re
+import sys
+
+def missing_prerequisite(diagnostic):
+    summary = diagnostic["summary"]
+    detail = diagnostic.get("detail") or ""
+    if summary == "No value for required variable":
+        return True
+    if summary == "Invalid function argument" and "no file exists at" in detail.lower():
+        return True
+    address = diagnostic.get("address") or ""
+    return bool(
+        re.search(r"(^|\.)data\.", address)
+        and re.search(r"no matching|couldn.t find resource|not found|does not exist",
+                      f"{summary} {detail}", re.IGNORECASE)
+    )
+
+diagnostics = []
+for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    event = json.loads(line)
+    if event.get("type") == "diagnostic" and event["diagnostic"]["severity"] == "error":
+        diagnostics.append(event["diagnostic"])
+
+for diagnostic in diagnostics:
+    print(diagnostic["summary"], diagnostic.get("detail") or "", sep="\n", file=sys.stderr)
+if diagnostics and all(map(missing_prerequisite, diagnostics)):
+    raise SystemExit(42)
+if diagnostics and all(
+    item.get("summary") == "Moved resource instances excluded by targeting"
+    for item in diagnostics
+):
+    raise SystemExit(43)
+PY
+    if (( status == 42 )); then
+      skip_module 'Terraform reported a missing required input, file, or AWS data source.'
+    elif (( status == 43 )); then
+      skip_module 'A required state move falls outside this module target.'
+    fi
+    echo "Terraform plan failed for $TARGET_MODULE." >&2
+    exit 1
+  fi
+else
+  terraform plan "${plan_args[@]}"
+fi
 
 if [[ -n "${TERRAFORM_RESOURCE_TARGET:-}" ]]; then
   terraform show -json "$PLAN_ARTIFACT_DIR/tfplan" | python3 -c '
