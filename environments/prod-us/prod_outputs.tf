@@ -19,6 +19,7 @@ output "prod_connect" {
   }
 }
 
+/**
 output "prod_lex" {
   description = "Production Lex aliases associated with the target Connect instance."
   value = {
@@ -66,3 +67,4 @@ output "prod_lambda_functions" {
     ctr_consolidation  = module.lambda-connect-daily-ctr-consolidation[0].function_arn
   }, module.voicemail[0].function_arns)
 }
+**/

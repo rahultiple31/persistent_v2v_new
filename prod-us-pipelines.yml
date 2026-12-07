@@ -1,0 +1,468 @@
+name: BTSGSD-Prod-US-Infrastructure
+trigger: none
+pr: none
+
+parameters:
+  - name: targetModule
+    displayName: Terraform module
+    type: string
+    default: lambda_core_security_group
+    values:
+      - lambda_core_security_group
+      - abbvie_views
+      - agent_to_agent_transfer_flow
+      - agentcore_gateway
+      - aiagent_survey_flow
+      - btsgsd-Main-IB-Flow
+      - BTSGSD-PROD-US-Nextthink_Handoff
+      - BTSGSD-PROD-US-ServiceNow_Interaction
+      - BTSGSD-PROD-US-SNOW
+      - BTSGSD-PROD-US-UpdateSessionAttributes
+      - btsgsd_support_agent
+      - btsgsd_support_agent_tools_access
+      - connect_Integrations
+      - connect_queue
+      - connect_resources
+      - connect_us_east_1
+      - connect_views
+      - conversion_of_queue_metrics
+      - customer_queue_flow
+      - external_vms
+      - iam-ctr
+      - lambda-connect-daily-ctr-consolidation
+      - lambda-connect-daily-ctr-export
+      - lambda-ctr-survey
+      - lex_bot
+      - lex_customer_queue_flow_bot
+      - lex_queueflow_callback
+      - lex_yesno
+      - lex_yesno_bot
+      - monitoring
+      - outbound_whisper_flow
+      - prod_connect_data_tables
+      - prod_foundation
+      - prod_lambda_core_security_group
+      - s3_prod
+      - silence_guard-prod
+      - ssm_prod
+      - support_agent_tools
+      - views_lambda
+      - voicemail
+
+  - name: terraformAction
+    displayName: Terraform action
+    type: string
+    default: plan
+    values:
+      - plan
+      - apply
+
+variables:
+  terraformVersion: '1.10.5'
+  awsRegion: 'us-east-1'
+  expectedAccountId: '142737100710'
+  vpcId: 'vpc-09bc9df5afda11bbb'
+  backendBucket: 'terraform-tfstate-production-1-bucket-10232'
+  ${{ if or(eq(parameters.targetModule, 'lambda_core_security_group'), eq(parameters.targetModule, 'prod_lambda_core_security_group')) }}:
+    backendKey: 'prod-us/terraform.tfstate'
+  ${{ else }}:
+    backendKey: 'terraform-state/prod/${{ variables.awsRegion }}/${{ parameters.targetModule }}/terraform.tfstate'
+  stagedTerraformRoot: 'environments/.prod-us-pipeline'
+  planArtifact: 'terraform-plan-prod-us-${{ parameters.targetModule }}'
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: TerraformPlan
+    displayName: Terraform Plan
+    condition: eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    jobs:
+      - job: Plan
+        steps:
+          - checkout: self
+            clean: true
+
+          - task: TerraformInstaller@1
+            displayName: Install Terraform
+            inputs:
+              terraformVersion: $(terraformVersion)
+
+          - task: Bash@3
+            displayName: Plan ${{ parameters.targetModule }} in prod-us
+            env:
+              TF_IN_AUTOMATION: 'true'
+              TF_DATA_DIR: $(Agent.TempDirectory)/prod-us-terraform
+              TF_VAR_account_id: $(expectedAccountId)
+              TF_VAR_vpc_id: $(vpcId)
+              TARGET_MODULE: ${{ parameters.targetModule }}
+              AWS_REGION: $(awsRegion)
+              AWS_OIDC_ROLE_ARN: $(AWS_PROD_OIDC_ROLE_ARN)
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+              SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+              PROD_US_TF_INPUTS_S3_URI: $(PROD_US_TF_INPUTS_S3_URI)
+              PROD_US_TF_INPUTS_FALLBACK_S3_URI: $(PROD_US_TF_INPUTS_FALLBACK_S3_URI)
+            inputs:
+              workingDirectory: $(Build.SourcesDirectory)
+              targetType: inline
+              script: |
+                set -euo pipefail
+                umask 077
+
+                if [[ "${AWS_OIDC_ROLE_ARN:-}" != arn:aws:iam::"$(expectedAccountId)":role/?* ]]; then
+                  echo 'Configure AWS_PROD_OIDC_ROLE_ARN with the production IAM role ARN (arn:aws:iam::<account-id>:role/<role-name>).' >&2
+                  exit 1
+                fi
+                source scripts/aws-oidc.sh
+
+                account=$(aws sts get-caller-identity --query Account --output text)
+                if [[ "$account" != "$(expectedAccountId)" ]]; then
+                  echo "Unexpected AWS account: $account" >&2
+                  exit 1
+                fi
+
+                plan_dir="$(Build.ArtifactStagingDirectory)/terraform-plan"
+                root='$(stagedTerraformRoot)'
+                mkdir -p "$plan_dir" "$TF_DATA_DIR"
+                target_args=("-target=module.$TARGET_MODULE")
+                input_args=()
+                exact_target=''
+                new_s3_state=false
+
+                if [[ "$TARGET_MODULE" == lambda_core_security_group || "$TARGET_MODULE" == prod_lambda_core_security_group ]]; then
+                  mkdir -p "$root/module"
+                  cp modules-prod/prod_lambda_core_security_group/*.tf "$root/module/"
+
+                cat > "$root/main.tf" <<'HCL'
+                terraform {
+                  required_version = ">= 1.10.0"
+
+                  required_providers {
+                    aws = {
+                      source  = "hashicorp/aws"
+                      version = "~> 6.21.0"
+                    }
+                  }
+
+                  backend "s3" {
+                    use_lockfile = true
+                  }
+                }
+
+                variable "account_id" {
+                  type = string
+                }
+
+                variable "vpc_id" {
+                  type = string
+                }
+
+                locals {
+                  common_tags = {
+                    Project     = "btsgsd"
+                    Environment = "prod"
+                    ManagedBy   = "Terraform"
+                    Platform    = "Amazon Connect"
+                    Application = "btsgsd-prod-us-east-1"
+                    Network     = "Production VPC"
+                    CostCenter  = "contact-center"
+                    Owner       = "platform-engineering"
+                  }
+                }
+
+                provider "aws" {
+                  alias               = "us_east_1"
+                  region              = "us-east-1"
+                  allowed_account_ids = [var.account_id]
+
+                  default_tags {
+                    tags = local.common_tags
+                  }
+                }
+
+                module "prod_lambda_core_security_group" {
+                  source = "./module"
+                  count  = 1
+
+                  providers = {
+                    aws = aws.us_east_1
+                  }
+
+                  name   = "BTSGSD-PROD-US-LAMBDA-core-sg"
+                  vpc_id = var.vpc_id
+                  tags = merge(local.common_tags, {
+                    Application = "BTSGSD-PROD-US"
+                    AWSRegion   = "us-east-1"
+                    RegionCode  = "us-east-1"
+                  })
+                }
+
+                moved {
+                  from = aws_security_group.lambda_core[0]
+                  to   = module.prod_lambda_core_security_group[0].aws_security_group.lambda_core
+                }
+
+                output "prod_lambda_core_security_group_id" {
+                  value = module.prod_lambda_core_security_group[0].security_group_id
+                }
+                HCL
+
+                  exact_target='module.prod_lambda_core_security_group[0].aws_security_group.lambda_core'
+                  target_args=(-target='aws_security_group.lambda_core[0]' "-target=$exact_target")
+                else
+                  if ! state_error=$(aws s3api head-object --bucket '$(backendBucket)' --key '$(backendKey)' \
+                    --region '$(awsRegion)' 2>&1 >/dev/null); then
+                    if [[ "$TARGET_MODULE" == s3_prod && "$state_error" == *'(404) when calling the HeadObject operation'* ]]; then
+                      new_s3_state=true
+                      echo 'Planning the first s3_prod deployment at s3://$(backendBucket)/$(backendKey).'
+                    else
+                      printf '%s\n' "$state_error" >&2
+                      echo 'Cannot read existing Terraform state at s3://$(backendBucket)/$(backendKey).' >&2
+                      exit 1
+                    fi
+                  fi
+
+                  # Drop duplicate output declarations from the staging copy only.
+                  cp -a environments/prod-us "$root"
+                  python3 - "$root" <<'PY'
+                import sys
+                from pathlib import Path
+
+                root = Path(sys.argv[1])
+                outputs = (root / 'outputs.tf').read_text(encoding='utf-8')
+                for name in ('prod_outputs.tf', 'prod_lambda_core_outputs.tf'):
+                    duplicate = root / name
+                    if not duplicate.is_file():
+                        continue
+                    if duplicate.read_text(encoding='utf-8').strip() not in outputs:
+                        raise SystemExit(f'{name} no longer duplicates outputs.tf')
+                    duplicate.unlink()
+                PY
+
+                  inputs_root='s3://$(backendBucket)/terraform-state/prod'
+                  input_uri=''
+                  for prefix in "${PROD_US_TF_INPUTS_S3_URI:-}" "${PROD_US_TF_INPUTS_FALLBACK_S3_URI:-}" \
+                    's3://$(backendBucket)/prod-us' "$inputs_root/prod-us/all" \
+                    "$inputs_root/$(awsRegion)/$TARGET_MODULE" "$inputs_root/prod-us/$TARGET_MODULE" \
+                    "$inputs_root/$(awsRegion)/all" "$inputs_root/$(awsRegion)/prod_foundation" \
+                    "$inputs_root/prod-us/prod_foundation"; do
+                    [[ "$prefix" == s3://* ]] || continue
+                    prefix="${prefix//<targetEnvironment>/prod-us}"
+                    prefix="${prefix//<Target_environment>/prod-us}"
+                    prefix="${prefix//<targetModule>/$TARGET_MODULE}"
+                    prefix="${prefix//<Terraform_module>/$TARGET_MODULE}"
+                    prefix="${prefix%/}"
+                    prefix="${prefix%/terraform.tfstate}"
+                    uri_path="${prefix#s3://}"
+                    input_bucket="${uri_path%%/*}"
+                    input_prefix="${uri_path#"$input_bucket"}"
+                    input_prefix="${input_prefix#/}"
+                    if aws s3api head-object --bucket "$input_bucket" \
+                      --key "${input_prefix:+$input_prefix/}prod-us.tfvars.json" >/dev/null 2>&1; then
+                      input_uri="$prefix/"
+                      break
+                    fi
+                  done
+                  if [[ -z "$input_uri" ]]; then
+                    echo 'Set PROD_US_TF_INPUTS_S3_URI to the S3 folder containing prod-us.tfvars.json.' >&2
+                    exit 1
+                  fi
+
+                  mkdir "$root/.prod-inputs"
+                  aws s3 sync "$input_uri" "$root/.prod-inputs" --only-show-errors \
+                    --exclude 'terraform.tfstate*' --exclude '*/terraform.tfstate*'
+                  printf '%s\n' "$input_uri" > "$plan_dir/input-uri"
+                  (cd "$root/.prod-inputs" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) \
+                    > "$plan_dir/input-sha256"
+
+                  plan_inputs=$(mktemp --suffix=.tfvars.json)
+                  trap 'rm -f -- "$plan_inputs" "$AWS_WEB_IDENTITY_TOKEN_FILE"' EXIT
+                  python3 - "$root/.prod-inputs/prod-us.tfvars.json" "$plan_inputs" <<'PY'
+                import json
+                import sys
+                from pathlib import Path
+
+                def rename(values, old, new):
+                    if old in values:
+                        value = values.pop(old)
+                        if values.setdefault(new, value) != value:
+                            raise SystemExit(f'Conflicting Terraform inputs: {old} and {new}')
+
+                source, destination = map(Path, sys.argv[1:])
+                inputs = json.loads(source.read_text(encoding='utf-8'))
+                if not isinstance(inputs, dict) or not inputs:
+                    raise SystemExit('prod-us.tfvars.json must contain a non-empty JSON object.')
+                rename(inputs, 'prod_us_v2v', 'prod_us_prod')
+                rename(inputs, 'prod_us_v2v_network', 'prod_us_prod_network')
+                rename(inputs, 'v2v_runtime_settings', 'prod_runtime_settings')
+                if isinstance(inputs.get('prod_runtime_settings'), dict):
+                    rename(inputs['prod_runtime_settings'], 'v2v_dist_path', 'prod_dist_path')
+                destination.write_text(json.dumps(inputs), encoding='utf-8')
+                PY
+                  input_args=("-var-file=$plan_inputs")
+
+                  # Include both addresses of moves owned by this choice.
+                  case "$TARGET_MODULE" in
+                    lex_bot) target_args+=(-target='aws_lexv2models_bot_locale.retired_it_support_hi_in') ;;
+                    prod_connect_data_tables) target_args+=(-target='module.v2v_connect_data_tables') ;;
+                    prod_foundation) target_args+=(-target='module.v2v_foundation') ;;
+                    s3_prod) target_args+=(-target='module.s3_v2v') ;;
+                    ssm_prod) target_args+=(-target='module.ssm_v2v') ;;
+                  esac
+                fi
+
+                terraform -chdir="$root" init -input=false -reconfigure \
+                  -backend-config="bucket=$(backendBucket)" \
+                  -backend-config="key=$(backendKey)" \
+                  -backend-config="region=$(awsRegion)" \
+                  -backend-config=encrypt=true
+
+                terraform -chdir="$root" validate
+                terraform -chdir="$root" plan -input=false -lock-timeout=5m \
+                  "${input_args[@]}" "${target_args[@]}" \
+                  -out="$plan_dir/tfplan"
+
+                if [[ -n "$exact_target" ]] && ! terraform -chdir="$root" show -json "$plan_dir/tfplan" |
+                  jq -e --arg target "$exact_target" \
+                    'all(.resource_changes[]?; .mode != "managed" or .address == $target or .change.actions == ["no-op"])' \
+                    >/dev/null; then
+                  echo "Terraform plan must change only $exact_target." >&2
+                  exit 1
+                fi
+
+                if [[ "$new_s3_state" == true ]]; then
+                  if ! terraform -chdir="$root" show -json "$plan_dir/tfplan" |
+                    jq -e 'all(.resource_changes[]?;
+                      .mode != "managed" or .change.actions == ["no-op"] or
+                      ((.address | startswith("module.s3_prod[")) and .change.actions == ["create"]))' \
+                    >/dev/null; then
+                    echo 'The first s3_prod deployment may only create resources in module.s3_prod.' >&2
+                    exit 1
+                  fi
+                  touch "$plan_dir/new-s3-state"
+                fi
+
+                packages=()
+                if [[ -z "$exact_target" ]]; then
+                  mapfile -d '' -t packages < <(find modules-prod -type f -name '*.zip' -print0)
+                fi
+                tar --exclude="$root/.prod-inputs" -czf "$plan_dir/workspace.tar.gz" "$root" "${packages[@]}"
+                printf '%s\n' 's3://$(backendBucket)/$(backendKey)' > "$plan_dir/backend-uri"
+                git rev-parse HEAD > "$plan_dir/source-version"
+
+          - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
+            artifact: $(planArtifact)
+            displayName: Publish saved Terraform plan
+
+  - stage: Terraformapply
+    displayName: Terraform Apply
+    dependsOn: TerraformPlan
+    condition: and(succeeded(), eq('${{ parameters.terraformAction }}', 'apply'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: ReviewPlan
+        displayName: Review saved Terraform plan
+        pool: server
+        timeoutInMinutes: 1500
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 1440
+            inputs:
+              notifyUsers: ''
+              allowApproversToApproveTheirOwnRuns: true
+              instructions: Review the TerraformPlan output, then select Resume to apply the saved plan.
+              onTimeout: reject
+
+      - deployment: ApplyResource
+        displayName: Apply ${{ parameters.targetModule }} in prod-us
+        dependsOn: ReviewPlan
+        environment: prod-us
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  clean: true
+                - download: none
+                - download: current
+                  artifact: $(planArtifact)
+
+                - task: TerraformInstaller@1
+                  displayName: Install Terraform
+                  inputs:
+                    terraformVersion: $(terraformVersion)
+
+                - task: Bash@3
+                  displayName: Apply saved Terraform plan
+                  env:
+                    TF_IN_AUTOMATION: 'true'
+                    TF_DATA_DIR: $(Agent.TempDirectory)/prod-us-terraform
+                    TARGET_MODULE: ${{ parameters.targetModule }}
+                    AWS_REGION: $(awsRegion)
+                    AWS_OIDC_ROLE_ARN: $(AWS_PROD_OIDC_ROLE_ARN)
+                    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+                    SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+                  inputs:
+                    workingDirectory: $(Build.SourcesDirectory)
+                    targetType: inline
+                    script: |
+                      set -euo pipefail
+                      umask 077
+
+                      if [[ "${AWS_OIDC_ROLE_ARN:-}" != arn:aws:iam::"$(expectedAccountId)":role/?* ]]; then
+                        echo 'Configure AWS_PROD_OIDC_ROLE_ARN with the production IAM role ARN (arn:aws:iam::<account-id>:role/<role-name>).' >&2
+                        exit 1
+                      fi
+                      source scripts/aws-oidc.sh
+
+                      account=$(aws sts get-caller-identity --query Account --output text)
+                      if [[ "$account" != "$(expectedAccountId)" ]]; then
+                        echo "Unexpected AWS account: $account" >&2
+                        exit 1
+                      fi
+
+                      plan_dir="$(Pipeline.Workspace)/$(planArtifact)"
+                      root='$(stagedTerraformRoot)'
+                      test -s "$plan_dir/tfplan"
+                      if ! cmp -s "$plan_dir/backend-uri" \
+                        <(printf '%s\n' 's3://$(backendBucket)/$(backendKey)'); then
+                        echo "Terraform state location differs from the saved plan." >&2
+                        exit 1
+                      fi
+                      if ! cmp -s "$plan_dir/source-version" <(git rev-parse HEAD); then
+                        echo "The source revision differs from the saved plan." >&2
+                        exit 1
+                      fi
+
+                      tar -xzf "$plan_dir/workspace.tar.gz"
+                      test -s "$root/.terraform.lock.hcl"
+                      if [[ -f "$plan_dir/input-uri" ]]; then
+                        if ! state_error=$(aws s3api head-object --bucket '$(backendBucket)' --key '$(backendKey)' \
+                          --region '$(awsRegion)' 2>&1 >/dev/null); then
+                          if [[ "$TARGET_MODULE" != s3_prod || ! -f "$plan_dir/new-s3-state" ||
+                                "$state_error" != *'(404) when calling the HeadObject operation'* ]]; then
+                            printf '%s\n' "$state_error" >&2
+                            echo 'Cannot read existing Terraform state at s3://$(backendBucket)/$(backendKey).' >&2
+                            exit 1
+                          fi
+                        fi
+                        mkdir "$root/.prod-inputs"
+                        aws s3 sync "$(cat "$plan_dir/input-uri")" "$root/.prod-inputs" --only-show-errors \
+                          --exclude 'terraform.tfstate*' --exclude '*/terraform.tfstate*'
+                        if ! (cd "$root/.prod-inputs" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) |
+                          cmp -s - "$plan_dir/input-sha256"; then
+                          echo "Terraform inputs changed after Plan. Create a new plan." >&2
+                          exit 1
+                        fi
+                      fi
+
+                      terraform -chdir="$root" init -input=false -reconfigure -lockfile=readonly \
+                        -backend-config="bucket=$(backendBucket)" \
+                        -backend-config="key=$(backendKey)" \
+                        -backend-config="region=$(awsRegion)" \
+                        -backend-config=encrypt=true
+
+                      terraform -chdir="$root" apply -input=false -lock-timeout=5m "$plan_dir/tfplan"
+                      if [[ "$TARGET_MODULE" == lambda_core_security_group || "$TARGET_MODULE" == prod_lambda_core_security_group ]]; then
+                        terraform -chdir="$root" output prod_lambda_core_security_group_id
+                      fi
+ 

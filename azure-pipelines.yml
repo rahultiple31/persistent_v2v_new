@@ -1,4 +1,5 @@
 name: BTSGSD-Infrastructure
+
 trigger: none
 pr: none
 
@@ -9,6 +10,7 @@ parameters:
     default: security-group
     values:
       - security-group
+
   - name: terraformAction
     displayName: Terraform action
     type: string
@@ -16,6 +18,7 @@ parameters:
     values:
       - plan
       - apply
+      - destroy
 
 variables:
   terraformVersion: '1.10.5'
@@ -23,7 +26,7 @@ variables:
   backendBucket: 'terraform-tfstate-production-1-bucket-10232'
   backendRegion: 'us-east-1'
   expectedAccountId: '142737100710'
-  awsServiceConnection: 'AWS_PROD_OIDC_ROLE_ARN'
+
   terraformRoot: 'environments/prod-test/stacks/security_group'
   backendKey: 'terraform-state/prod-test/us-east-1/security_group/terraform.tfstate'
 
@@ -31,97 +34,597 @@ pool:
   vmImage: 'ubuntu-latest'
 
 stages:
+
+  # =====================================================
+  # STAGE 1: TERRAFORM PLAN
+  # =====================================================
+
   - stage: TerraformPlan
     displayName: Terraform Plan
+
     jobs:
       - job: Plan
+        displayName: Terraform Plan
+
         steps:
           - checkout: self
             clean: true
-          - bash: |
-              set -euo pipefail
-              curl -fsSL "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip" -o /tmp/terraform.zip
-              unzip -o /tmp/terraform.zip -d /tmp/terraform-bin
-              sudo install /tmp/terraform-bin/terraform /usr/local/bin/terraform
-              terraform version
+
+          # Install Terraform
+          - task: Bash@3
             displayName: Install Terraform
-          - task: AWSShellScript@1
-            displayName: Terraform Init, Validate and Plan
             inputs:
-              awsCredentials: '${{ variables.awsServiceConnection }}'
-              regionName: '$(awsRegion)'
-              scriptType: inline
-              inlineScript: |
+              targetType: inline
+              script: |
                 set -euo pipefail
-                export TF_IN_AUTOMATION=true TF_INPUT=false
+
+                curl -fsSL \
+                  "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip" \
+                  -o /tmp/terraform.zip
+
+                unzip -o /tmp/terraform.zip -d /tmp/terraform-bin
+
+                sudo install /tmp/terraform-bin/terraform \
+                  /usr/local/bin/terraform
+
+                terraform version
+
+          # AWS OIDC authentication and Terraform Plan
+          - task: Bash@3
+            displayName: AWS OIDC - Terraform Plan
+
+            env:
+              AWS_ROLE_ARN: $(AWS_PROD_OIDC_ROLE_ARN)
+              AWS_OIDC_SERVICE_CONNECTION_ID: $(AWS_OIDC_SERVICE_CONNECTION_ID)
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+              SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+              AWS_DEFAULT_REGION: $(awsRegion)
+
+            inputs:
+              targetType: inline
+              script: |
+                set -euo pipefail
+
+                export TF_IN_AUTOMATION=true
+                export TF_INPUT=false
+
                 TF_ROOT="$(Build.SourcesDirectory)/$(terraformRoot)"
-                CURRENT_ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+                PLAN_DIR="$(Build.ArtifactStagingDirectory)/terraform-plan"
+
+                echo "Environment: prod-test"
+                echo "Module: ${{ parameters.targetModule }}"
+                echo "Terraform Root: $TF_ROOT"
+                echo "Backend Bucket: $(backendBucket)"
+                echo "Backend Key: $(backendKey)"
+
+                # Validate OIDC variables
+                if [[ -z "${AWS_ROLE_ARN:-}" || "$AWS_ROLE_ARN" == '$('* ]]; then
+                  echo "ERROR: AWS_PROD_OIDC_ROLE_ARN is not configured."
+                  exit 1
+                fi
+
+                if [[ -z "${SYSTEM_ACCESSTOKEN:-}" ]]; then
+                  echo "ERROR: System.AccessToken is unavailable."
+                  exit 1
+                fi
+
+                if [[ -z "${SYSTEM_OIDCREQUESTURI:-}" || "$SYSTEM_OIDCREQUESTURI" == '$('* ]]; then
+                  echo "ERROR: System.OidcRequestUri is unavailable."
+                  exit 1
+                fi
+
+                # Prepare OIDC request URL
+                OIDC_URL="$SYSTEM_OIDCREQUESTURI"
+
+                if [[ "$OIDC_URL" == *"?"* ]]; then
+                  OIDC_URL="${OIDC_URL}&api-version=7.1"
+                else
+                  OIDC_URL="${OIDC_URL}?api-version=7.1"
+                fi
+
+                if [[ -n "${AWS_OIDC_SERVICE_CONNECTION_ID:-}" &&
+                      "$AWS_OIDC_SERVICE_CONNECTION_ID" != '$('* ]]; then
+                  OIDC_URL="${OIDC_URL}&serviceConnectionId=${AWS_OIDC_SERVICE_CONNECTION_ID}"
+                fi
+
+                # Request Azure DevOps OIDC token
+                echo "Requesting Azure DevOps OIDC token..."
+
+                OIDC_TOKEN=$(curl -fsS \
+                  -X POST \
+                  -H "Authorization: Bearer $SYSTEM_ACCESSTOKEN" \
+                  -H "Content-Type: application/json" \
+                  -H "Content-Length: 0" \
+                  "$OIDC_URL" | jq -er '.oidcToken')
+
+                # Securely store the temporary OIDC token
+                umask 077
+
+                TOKEN_FILE=$(mktemp)
+
+                trap 'rm -f "$TOKEN_FILE"' EXIT
+
+                printf '%s' "$OIDC_TOKEN" > "$TOKEN_FILE"
+
+                unset OIDC_TOKEN
+
+                # Remove any existing static AWS credentials
+                unset AWS_ACCESS_KEY_ID
+                unset AWS_SECRET_ACCESS_KEY
+                unset AWS_SESSION_TOKEN
+                unset AWS_PROFILE
+
+                export AWS_WEB_IDENTITY_TOKEN_FILE="$TOKEN_FILE"
+                export AWS_ROLE_SESSION_NAME="AzureDevOps-Plan-$(Build.BuildId)"
+
+                # Validate AWS authentication
+                echo "Validating AWS OIDC authentication..."
+
+                CURRENT_ACCOUNT=$(aws sts get-caller-identity \
+                  --query Account \
+                  --output text)
+
                 if [ "$CURRENT_ACCOUNT" != "$(expectedAccountId)" ]; then
                   echo "ERROR: Incorrect AWS account: $CURRENT_ACCOUNT"
                   exit 1
                 fi
-                test -f "$TF_ROOT/backend.tf"
+
+                echo "AWS authentication successful."
+                echo "AWS Account: $CURRENT_ACCOUNT"
+
+                # Validate Terraform root
+                if [ ! -f "$TF_ROOT/backend.tf" ]; then
+                  echo "ERROR: Terraform backend.tf not found."
+                  exit 1
+                fi
+
                 cd "$TF_ROOT"
-                terraform init -input=false -reconfigure \
+
+                # Terraform Init
+                terraform init \
+                  -input=false \
+                  -reconfigure \
                   -backend-config="bucket=$(backendBucket)" \
                   -backend-config="key=$(backendKey)" \
                   -backend-config="region=$(backendRegion)"
+
+                # Terraform Validate
                 terraform validate
-                terraform plan -input=false -lock-timeout=5m -out=tfplan
-                PLAN_DIR="$(Build.ArtifactStagingDirectory)/terraform-plan"
+
+                # Terraform Plan
+                terraform plan \
+                  -input=false \
+                  -lock-timeout=5m \
+                  -out=tfplan
+
+                # Prepare Terraform Plan artifact
                 mkdir -p "$PLAN_DIR"
-                cp tfplan .terraform.lock.hcl "$PLAN_DIR/"
+
+                cp tfplan "$PLAN_DIR/tfplan"
+
+                cp .terraform.lock.hcl \
+                  "$PLAN_DIR/.terraform.lock.hcl"
+
+                echo "Terraform Plan completed successfully."
+
+          # Publish Terraform Plan
           - task: PublishPipelineArtifact@1
             displayName: Publish Terraform Plan
             inputs:
               targetPath: '$(Build.ArtifactStagingDirectory)/terraform-plan'
-              artifact: terraform-plan
-              publishLocation: pipeline
+              artifact: 'terraform-plan'
+              publishLocation: 'pipeline'
+
+
+  # =====================================================
+  # STAGE 2: TERRAFORM APPLY
+  # =====================================================
 
   - stage: TerraformApply
     displayName: Terraform Apply
+
     dependsOn: TerraformPlan
-    condition: and(succeeded(), eq('${{ parameters.terraformAction }}', 'apply'))
+
+    condition: |
+      and(
+        succeeded(),
+        eq('${{ parameters.terraformAction }}', 'apply')
+      )
+
     jobs:
       - job: Apply
+        displayName: Terraform Apply
+
         steps:
           - checkout: self
             clean: true
-          - bash: |
-              set -euo pipefail
-              curl -fsSL "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip" -o /tmp/terraform.zip
-              unzip -o /tmp/terraform.zip -d /tmp/terraform-bin
-              sudo install /tmp/terraform-bin/terraform /usr/local/bin/terraform
-              terraform version
+
+          # Install Terraform
+          - task: Bash@3
             displayName: Install Terraform
+            inputs:
+              targetType: inline
+              script: |
+                set -euo pipefail
+
+                curl -fsSL \
+                  "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip" \
+                  -o /tmp/terraform.zip
+
+                unzip -o /tmp/terraform.zip -d /tmp/terraform-bin
+
+                sudo install /tmp/terraform-bin/terraform \
+                  /usr/local/bin/terraform
+
+                terraform version
+
+          # Download saved Terraform Plan
           - task: DownloadPipelineArtifact@2
             displayName: Download Terraform Plan
             inputs:
-              buildType: current
-              artifactName: terraform-plan
+              buildType: 'current'
+              artifactName: 'terraform-plan'
               targetPath: '$(Pipeline.Workspace)/terraform-plan'
-          - task: AWSShellScript@1
-            displayName: Terraform Init and Apply
+
+          # AWS OIDC authentication and Terraform Apply
+          - task: Bash@3
+            displayName: AWS OIDC - Terraform Apply
+
+            env:
+              AWS_ROLE_ARN: $(AWS_PROD_OIDC_ROLE_ARN)
+              AWS_OIDC_SERVICE_CONNECTION_ID: $(AWS_OIDC_SERVICE_CONNECTION_ID)
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+              SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+              AWS_DEFAULT_REGION: $(awsRegion)
+
             inputs:
-              awsCredentials: '${{ variables.awsServiceConnection }}'
-              regionName: '$(awsRegion)'
-              scriptType: inline
-              inlineScript: |
+              targetType: inline
+              script: |
                 set -euo pipefail
-                export TF_IN_AUTOMATION=true TF_INPUT=false
+
+                export TF_IN_AUTOMATION=true
+                export TF_INPUT=false
+
                 TF_ROOT="$(Build.SourcesDirectory)/$(terraformRoot)"
-                CURRENT_ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+                PLAN_DIR="$(Pipeline.Workspace)/terraform-plan"
+
+                echo "Environment: prod-test"
+                echo "Module: ${{ parameters.targetModule }}"
+                echo "Terraform Root: $TF_ROOT"
+
+                # Validate OIDC variables
+                if [[ -z "${AWS_ROLE_ARN:-}" || "$AWS_ROLE_ARN" == '$('* ]]; then
+                  echo "ERROR: AWS_PROD_OIDC_ROLE_ARN is not configured."
+                  exit 1
+                fi
+
+                if [[ -z "${SYSTEM_ACCESSTOKEN:-}" ]]; then
+                  echo "ERROR: System.AccessToken is unavailable."
+                  exit 1
+                fi
+
+                if [[ -z "${SYSTEM_OIDCREQUESTURI:-}" || "$SYSTEM_OIDCREQUESTURI" == '$('* ]]; then
+                  echo "ERROR: System.OidcRequestUri is unavailable."
+                  exit 1
+                fi
+
+                # Prepare OIDC request URL
+                OIDC_URL="$SYSTEM_OIDCREQUESTURI"
+
+                if [[ "$OIDC_URL" == *"?"* ]]; then
+                  OIDC_URL="${OIDC_URL}&api-version=7.1"
+                else
+                  OIDC_URL="${OIDC_URL}?api-version=7.1"
+                fi
+
+                if [[ -n "${AWS_OIDC_SERVICE_CONNECTION_ID:-}" &&
+                      "$AWS_OIDC_SERVICE_CONNECTION_ID" != '$('* ]]; then
+                  OIDC_URL="${OIDC_URL}&serviceConnectionId=${AWS_OIDC_SERVICE_CONNECTION_ID}"
+                fi
+
+                # Request fresh Azure DevOps OIDC token
+                echo "Requesting Azure DevOps OIDC token..."
+
+                OIDC_TOKEN=$(curl -fsS \
+                  -X POST \
+                  -H "Authorization: Bearer $SYSTEM_ACCESSTOKEN" \
+                  -H "Content-Type: application/json" \
+                  -H "Content-Length: 0" \
+                  "$OIDC_URL" | jq -er '.oidcToken')
+
+                # Securely store temporary OIDC token
+                umask 077
+
+                TOKEN_FILE=$(mktemp)
+
+                trap 'rm -f "$TOKEN_FILE"' EXIT
+
+                printf '%s' "$OIDC_TOKEN" > "$TOKEN_FILE"
+
+                unset OIDC_TOKEN
+
+                # Remove any existing static AWS credentials
+                unset AWS_ACCESS_KEY_ID
+                unset AWS_SECRET_ACCESS_KEY
+                unset AWS_SESSION_TOKEN
+                unset AWS_PROFILE
+
+                export AWS_WEB_IDENTITY_TOKEN_FILE="$TOKEN_FILE"
+                export AWS_ROLE_SESSION_NAME="AzureDevOps-Apply-$(Build.BuildId)"
+
+                # Validate AWS authentication
+                echo "Validating AWS OIDC authentication..."
+
+                CURRENT_ACCOUNT=$(aws sts get-caller-identity \
+                  --query Account \
+                  --output text)
+
                 if [ "$CURRENT_ACCOUNT" != "$(expectedAccountId)" ]; then
                   echo "ERROR: Incorrect AWS account: $CURRENT_ACCOUNT"
                   exit 1
                 fi
-                test -f "$TF_ROOT/backend.tf"
+
+                echo "AWS authentication successful."
+                echo "AWS Account: $CURRENT_ACCOUNT"
+
+                # Validate Terraform root
+                if [ ! -f "$TF_ROOT/backend.tf" ]; then
+                  echo "ERROR: Terraform backend.tf not found."
+                  exit 1
+                fi
+
+                # Validate saved Terraform Plan
+                if [ ! -f "$PLAN_DIR/tfplan" ]; then
+                  echo "ERROR: Terraform Plan file not found."
+                  exit 1
+                fi
+
                 cd "$TF_ROOT"
-                PLAN_DIR="$(Pipeline.Workspace)/terraform-plan"
-                cp "$PLAN_DIR/tfplan" "$PLAN_DIR/.terraform.lock.hcl" ./
-                terraform init -input=false -reconfigure -lockfile=readonly \
+
+                # Restore Terraform Plan and provider lock
+                cp "$PLAN_DIR/tfplan" ./tfplan
+
+                cp "$PLAN_DIR/.terraform.lock.hcl" \
+                  ./.terraform.lock.hcl
+
+                # Terraform Init
+                terraform init \
+                  -input=false \
+                  -reconfigure \
+                  -lockfile=readonly \
                   -backend-config="bucket=$(backendBucket)" \
                   -backend-config="key=$(backendKey)" \
                   -backend-config="region=$(backendRegion)"
-                terraform apply -input=false -lock-timeout=5m tfplan
+
+                # Terraform Apply
+                terraform apply \
+                  -input=false \
+                  -lock-timeout=5m \
+                  tfplan
+
+                # Display Terraform outputs
                 terraform output
+
+                echo "Security Group deployed successfully."
+                echo "Terraform Apply completed successfully."
+
+  # =====================================================
+  # STAGE 3: TERRAFORM DESTROY
+  # =====================================================
+
+  - stage: TerraformDestroy
+    displayName: Terraform Destroy
+
+    dependsOn: TerraformPlan
+
+    condition: |
+      and(
+        succeeded(),
+        eq('${{ parameters.terraformAction }}', 'destroy')
+      )
+
+    jobs:
+
+      # Manual approval before deleting resources
+      - job: DestroyApproval
+        displayName: Approve Terraform Destroy
+        pool: server
+        timeoutInMinutes: 1440
+
+        steps:
+          - task: ManualValidation@1
+            timeoutInMinutes: 720
+            inputs:
+              notifyUsers: ''
+              allowApproversToApproveTheirOwnRuns: false
+              instructions: |
+                Review the Terraform Destroy Plan.
+
+                Environment: prod-test
+                AWS Account: 142737100710
+                Module: security-group
+
+                Confirm that the security group is not
+                attached to any active AWS resources.
+
+                Approve only if the planned deletion is correct.
+              onTimeout: reject
+
+      - job: Destroy
+        displayName: Terraform Destroy
+
+        dependsOn: DestroyApproval
+        condition: succeeded()
+
+        steps:
+          - checkout: self
+            clean: true
+
+          # Install Terraform
+          - task: Bash@3
+            displayName: Install Terraform
+            inputs:
+              targetType: inline
+              script: |
+                set -euo pipefail
+
+                curl -fsSL \
+                  "https://releases.hashicorp.com/terraform/$(terraformVersion)/terraform_$(terraformVersion)_linux_amd64.zip" \
+                  -o /tmp/terraform.zip
+
+                unzip -o /tmp/terraform.zip -d /tmp/terraform-bin
+
+                sudo install /tmp/terraform-bin/terraform \
+                  /usr/local/bin/terraform
+
+                terraform version
+
+          # Download Terraform Destroy Plan
+          - task: DownloadPipelineArtifact@2
+            displayName: Download Terraform Destroy Plan
+            inputs:
+              buildType: 'current'
+              artifactName: 'terraform-plan'
+              targetPath: '$(Pipeline.Workspace)/terraform-plan'
+
+          # AWS OIDC Authentication and Terraform Destroy
+          - task: Bash@3
+            displayName: AWS OIDC - Terraform Destroy
+
+            env:
+              AWS_ROLE_ARN: $(AWS_PROD_OIDC_ROLE_ARN)
+              AWS_OIDC_SERVICE_CONNECTION_ID: $(AWS_OIDC_SERVICE_CONNECTION_ID)
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+              SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+              AWS_DEFAULT_REGION: $(awsRegion)
+
+            inputs:
+              targetType: inline
+              script: |
+                set -euo pipefail
+
+                export TF_IN_AUTOMATION=true
+                export TF_INPUT=false
+
+                TF_ROOT="$(Build.SourcesDirectory)/$(terraformRoot)"
+                PLAN_DIR="$(Pipeline.Workspace)/terraform-plan"
+
+                echo "Environment: prod-test"
+                echo "Module: ${{ parameters.targetModule }}"
+                echo "Terraform Action: destroy"
+                echo "Backend Key: $(backendKey)"
+
+                # Validate OIDC variables
+                if [[ -z "${AWS_ROLE_ARN:-}" || "$AWS_ROLE_ARN" == '$('* ]]; then
+                  echo "ERROR: AWS_PROD_OIDC_ROLE_ARN is not configured."
+                  exit 1
+                fi
+
+                if [[ -z "${SYSTEM_ACCESSTOKEN:-}" || "$SYSTEM_ACCESSTOKEN" == '$('* ]]; then
+                  echo "ERROR: System.AccessToken is unavailable."
+                  exit 1
+                fi
+
+                if [[ -z "${SYSTEM_OIDCREQUESTURI:-}" || "$SYSTEM_OIDCREQUESTURI" == '$('* ]]; then
+                  echo "ERROR: System.OidcRequestUri is unavailable."
+                  exit 1
+                fi
+
+                # Prepare OIDC request URL
+                OIDC_URL="$SYSTEM_OIDCREQUESTURI"
+
+                if [[ "$OIDC_URL" == *"?"* ]]; then
+                  OIDC_URL="${OIDC_URL}&api-version=7.1"
+                else
+                  OIDC_URL="${OIDC_URL}?api-version=7.1"
+                fi
+
+                if [[ -n "${AWS_OIDC_SERVICE_CONNECTION_ID:-}" &&
+                      "$AWS_OIDC_SERVICE_CONNECTION_ID" != '$('* ]]; then
+                  OIDC_URL="${OIDC_URL}&serviceConnectionId=${AWS_OIDC_SERVICE_CONNECTION_ID}"
+                fi
+
+                # Request fresh OIDC token
+                echo "Requesting Azure DevOps OIDC token..."
+
+                OIDC_TOKEN=$(curl -fsS \
+                  -X POST \
+                  -H "Authorization: Bearer $SYSTEM_ACCESSTOKEN" \
+                  -H "Content-Type: application/json" \
+                  -H "Content-Length: 0" \
+                  "$OIDC_URL" | jq -er '.oidcToken')
+
+                umask 077
+
+                TOKEN_FILE=$(mktemp)
+
+                trap 'rm -f "$TOKEN_FILE"' EXIT
+
+                printf '%s' "$OIDC_TOKEN" > "$TOKEN_FILE"
+
+                unset OIDC_TOKEN
+
+                unset AWS_ACCESS_KEY_ID
+                unset AWS_SECRET_ACCESS_KEY
+                unset AWS_SESSION_TOKEN
+                unset AWS_PROFILE
+
+                export AWS_WEB_IDENTITY_TOKEN_FILE="$TOKEN_FILE"
+                export AWS_ROLE_SESSION_NAME="AzureDevOps-Destroy-$(Build.BuildId)"
+
+                # Validate AWS account
+                CURRENT_ACCOUNT=$(aws sts get-caller-identity \
+                  --query Account \
+                  --output text)
+
+                if [ "$CURRENT_ACCOUNT" != "$(expectedAccountId)" ]; then
+                  echo "ERROR: Incorrect AWS account: $CURRENT_ACCOUNT"
+                  exit 1
+                fi
+
+                echo "AWS authentication successful."
+                echo "AWS Account: $CURRENT_ACCOUNT"
+
+                # Validate Terraform root
+                if [ ! -f "$TF_ROOT/backend.tf" ]; then
+                  echo "ERROR: Terraform backend.tf not found."
+                  exit 1
+                fi
+
+                # Validate saved destroy plan
+                if [ ! -f "$PLAN_DIR/tfplan" ]; then
+                  echo "ERROR: Terraform destroy plan not found."
+                  exit 1
+                fi
+
+                if [ "$(cat "$PLAN_DIR/action.txt")" != "destroy" ]; then
+                  echo "ERROR: Incorrect destroy plan action."
+                  exit 1
+                fi
+
+                cd "$TF_ROOT"
+
+                # Restore saved destroy plan
+                cp "$PLAN_DIR/tfplan" ./tfplan
+
+                cp "$PLAN_DIR/.terraform.lock.hcl" \
+                  ./.terraform.lock.hcl
+
+                # Terraform Init
+                terraform init \
+                  -input=false \
+                  -reconfigure \
+                  -lockfile=readonly \
+                  -backend-config="bucket=$(backendBucket)" \
+                  -backend-config="key=$(backendKey)" \
+                  -backend-config="region=$(backendRegion)"
+
+                # Execute approved destroy plan
+                echo "Destroying Terraform-managed resources..."
+
+                terraform apply \
+                  -input=false \
+                  -lock-timeout=5m \
+                  tfplan
+
+                echo "Terraform Destroy completed successfully."
