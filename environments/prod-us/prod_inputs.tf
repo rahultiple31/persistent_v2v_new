@@ -13,7 +13,6 @@ variable "prod_us_prod" {
     outbound_whisper_flow_arn        = string
     transfer_customer_queue_flow_arn = string
     moh_prompt_s3_uri                = string
-    main_queue_name                  = optional(string, "BTSGSD-PROD-US-PROD SSO-US-MAIN-QUEUE")
     latam_queue_name                 = optional(string, "BTSGSD-PROD-LATAM-MAIN-QUEUE")
     phone_lookup_function_name       = string
     help_desk_phone_numbers          = map(string)
@@ -42,7 +41,6 @@ variable "prod_us_prod" {
     nexthink_secret_name                    = string
     support_knowledge_base_id               = string
     support_prompt_model_id                 = string
-    survey_table_name                       = string
     voicemail_layer_zip_path                = string
     voicemail_beep_prompt_arn               = string
     connect_recordings_bucket               = string
@@ -105,7 +103,7 @@ variable "prod_runtime_settings" {
 locals {
   prod_instance_id     = module.connect_us_east_1[0].instance_id
   prod_instance_alias  = lower(replace("${var.contact_center_alias}-${var.environment}-us-east-1", "_", "-"))
-  prod_survey_table_id = element(reverse(split("/", var.prod_us_existing_survey_table_arn)), 0)
+  
 
   prod_code_signing_arn  = module.prod_foundation.resources.code_signing_config_arn
   prod_reporting_bucket  = module.prod_foundation.resources.reporting_bucket_name
@@ -138,7 +136,6 @@ locals {
       {
         "VMX3_Main_VM_Module_abbvie-sd-contactcenter-prod-us"                                                                             = "${local.prod_name_prefix}-VMX3_Main_VM_Module"
         "VMX3_Main_VM_Module_btsgsd-prod-us-east-1"                                                                                       = "${local.prod_name_prefix}-VMX3_Main_VM_Module"
-        "BTSGSD-Survey-DataTable"                                                                                                         = var.prod_us_prod.survey_table_name
         "BTSGSD-SSO-US-customerQueueFlowBot"                                                                                              = "${local.prod_name_prefix}-customerQueueFlowBot"
         "BTSGSD-SSO-US-yesNo"                                                                                                             = "${local.prod_name_prefix}-yesNo"
         "BTSGSD-SSO-US-PROD"                                                                                                              = "${local.prod_name_prefix}-PROD"

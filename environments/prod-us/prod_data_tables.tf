@@ -8,12 +8,6 @@ variable "prod_us_connect_table_csv_paths" {
   nullable = false
 }
 
-variable "prod_us_existing_survey_table_arn" {
-  description = "Existing prompt and survey data table ARN used by the retained flows."
-  type        = string
-  nullable    = false
-}
-
 locals {
   prod_us_connect_instance_arn = module.connect_us_east_1[0].instance_arn
 
@@ -72,18 +66,3 @@ module "prod_connect_data_tables" {
   tags            = local.prod_tags
 }
 
-output "prod_connect_table_ids" {
-  description = "Identifiers for the retained production tables and existing survey table."
-  value = merge(
-    { for key, table in module.prod_connect_data_tables : key => table.id },
-    { survey = element(reverse(split("/", var.prod_us_existing_survey_table_arn)), 0) }
-  )
-
-  precondition {
-    condition = (
-      startswith(var.prod_us_existing_survey_table_arn, "${local.prod_us_connect_instance_arn}/data-table/") &&
-      can(regex("/data-table/[0-9a-fA-F-]{36}$", var.prod_us_existing_survey_table_arn))
-    )
-    error_message = "Supply the unversioned ARN of an existing survey table on the prod-us Connect instance."
-  }
-}
