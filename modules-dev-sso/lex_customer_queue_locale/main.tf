@@ -8,7 +8,7 @@ module "custom_intents" {
     }
     configure_fallback_intent = true
 
-    intents = {
+    intents = coalesce(var.intents, {
       repeat = [
         "répète",
         "pourrais-tu répéter?",
@@ -49,6 +49,6 @@ module "custom_intents" {
         "J’aimerais laisser un message",
         "messagerie vocale, s’il vous plaît",
       ]
-    }
+    })
   })
 }

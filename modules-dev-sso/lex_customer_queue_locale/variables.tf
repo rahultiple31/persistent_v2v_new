@@ -9,3 +9,9 @@ variable "configuration" {
     alias_id   = optional(string)
   })
 }
+
+variable "intents" {
+  description = "Localized customer queue intent utterances for the configured Lex locale."
+  type        = map(list(string))
+  default     = null
+}
