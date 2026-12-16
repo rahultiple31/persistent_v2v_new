@@ -22,39 +22,28 @@ resource "aws_iam_role_policy_attachment" "lambda_vpc_access" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
-resource "aws_iam_role_policy" "lambda_access" {
-  name = "BTSGSD-PROD-US-ctr-survey-lambda-access"
-  role = aws_iam_role.execution["lambda"].name
+# Same policies as the dev role. No inline access policy: logs come from
+# AWSLambdaVPCAccessExecutionRole, and Connect, S3 and the reporting KMS key
+# from BTSGSD-PROD-US-ctr-reporting-policy (module iam-ctr, stage L02b).
+# X-Ray: this tracer policy (as the Lambda console creates in dev) instead of
+# AWSXRayDaemonWriteAccess.
+resource "aws_iam_policy" "tracer" {
+  name = "AWSLambdaTracerAccessExecutionRole-${var.function_name}"
+  tags = local.effective_tags
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "WriteCloudWatchLogs"
-        Effect   = "Allow"
-        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = "${aws_cloudwatch_log_group.survey.arn}:*"
-      },
-      {
-        Sid    = "ReadAmazonConnectSurveyContacts"
-        Effect = "Allow"
-        Action = [
-          "connect:SearchContacts",
-          "connect:DescribeContact",
-          "connect:GetContactAttributes",
-          "connect:DescribeUser",
-          "connect:DescribeQueue"
-        ]
-        Resource = "*"
-      },
-      {
-        Sid      = "WriteSurveyCSVToS3"
-        Effect   = "Allow"
-        Action   = ["s3:PutObject", "s3:AbortMultipartUpload"]
-        Resource = "arn:aws:s3:::${var.environment_variables["S3_BUCKET"]}/${trim(var.environment_variables["S3_PREFIX"], "/")}/*"
-      }
-    ]
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+      Resource = ["*"]
+    }]
   })
+}
+
+resource "aws_iam_role_policy_attachment" "tracer" {
+  role       = aws_iam_role.execution["lambda"].name
+  policy_arn = aws_iam_policy.tracer.arn
 }
 
 resource "aws_iam_role_policy" "scheduler_invoke" {

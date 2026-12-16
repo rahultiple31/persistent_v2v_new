@@ -25,12 +25,13 @@ locals {
   connect_instance_id = element(reverse(split("/", var.connect_instance_arn)), 0)
 }
 
-# The ZIP lands in the root module's metadata directory so the pipeline saves
-# it between the Plan and Apply stages with the other Lambda packages.
+# The ZIP lands in the root module's metadata/lambda directory, which the
+# deploy-all pipeline carries from the Plan job to the Apply job with the other
+# Lambda packages (and which .gitignore keeps out of the repo).
 data "archive_file" "code" {
   type        = "zip"
   source_dir  = "${path.module}/src"
-  output_path = "${path.root}/metadata/${var.function_name}.zip"
+  output_path = "${path.root}/metadata/lambda/${var.function_name}.zip"
 }
 
 resource "aws_cloudwatch_log_group" "this" {
@@ -77,8 +78,10 @@ resource "aws_iam_role_policy" "execution" {
         Resource = "${aws_cloudwatch_log_group.this.arn}:*"
       },
       {
-        Effect   = "Allow"
-        Action   = ["connect:DescribeContact"]
+        Effect = "Allow"
+        # GetCurrentUserData: the code finds which agent's ring belongs to this
+        # contact copy (filters on the queue or the agent).
+        Action   = ["connect:DescribeContact", "connect:GetCurrentUserData"]
         Resource = [var.connect_instance_arn, "${var.connect_instance_arn}/*"]
       },
     ]
@@ -105,7 +108,7 @@ module "application_signals" {
   role_name      = aws_iam_role.execution.name
 }
 
-# Deploy the core security group (lambda_security_groups choice) before planning.
+# The core security group is created in stage L01_Network (module lambda_network).
 data "aws_security_group" "lambda_core" {
   name   = var.core_security_group_name
   vpc_id = var.vpc_id
@@ -151,6 +154,7 @@ resource "aws_lambda_function" "this" {
       {
         CONNECT_INSTANCE_ID = local.connect_instance_id
         POLL_SLEEP          = tostring(var.poll_sleep_seconds)
+        LOG_LEVEL           = "INFO"
       },
       module.application_signals.environment_variables,
       {

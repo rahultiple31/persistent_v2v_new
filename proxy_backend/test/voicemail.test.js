@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
-import { VALID_TOKEN, startTestServer, testConfig } from "./helpers.js";
+import { USER1_STUB, startTestServer, testConfig } from "./helpers.js";
 
 const KEY = "2026/11/03/0b6c4c63-5b2e-4f1a-9d1e-3f2a7c9e8d10.wav";
 const WAV = Buffer.from("RIFF....WAVEfmt fake recording bytes");
@@ -24,10 +24,10 @@ function fakeS3({ objects = { [KEY]: WAV }, failWith, body } = {}) {
 }
 
 const voicemailConfig = (extra = {}) => testConfig({ VOICEMAIL_BUCKET: "btsgsd-v2v-us-voicemail", ...extra });
-const getRecording = (url, key, { token = VALID_TOKEN, method = "GET", signal } = {}) =>
+const getRecording = (url, key, { bearer = USER1_STUB, method = "GET", signal } = {}) =>
   fetch(`${url}/api/voicemail${key == null ? "" : `?key=${encodeURIComponent(key)}`}`, {
     method,
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
     signal,
   });
 
@@ -72,8 +72,8 @@ test("Voicemail: only VMX3 recording names are read; anything else is refused be
 test("Voicemail: needs a signed-in user and GET", async () => {
   const s3 = fakeS3();
   const server = await startTestServer({ config: voicemailConfig(), clients: { s3 } });
-  assert.equal((await getRecording(server.httpUrl, KEY, { token: null })).status, 401);
-  assert.equal((await getRecording(server.httpUrl, KEY, { token: "forged.token" })).status, 401);
+  assert.equal((await getRecording(server.httpUrl, KEY, { bearer: null })).status, 401);
+  assert.equal((await getRecording(server.httpUrl, KEY, { bearer: "forged.token" })).status, 401);
   const post = await getRecording(server.httpUrl, KEY, { method: "POST" });
   assert.equal(post.status, 405);
   assert.equal(post.headers.get("allow"), "GET");

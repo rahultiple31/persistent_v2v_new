@@ -4,7 +4,7 @@ variable "function_name" {
 }
 
 variable "iam_role_name" {
-  description = "Existing Lambda execution role name."
+  description = "Name of the Lambda execution role this module creates."
   type        = string
 }
 

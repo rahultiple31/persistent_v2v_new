@@ -107,13 +107,82 @@ class FakeAws:
         return [payload for _, ops, payload in self.calls if ops[0] == operation]
 
 
+def fake_lex_api(fake):
+    # Locale GET/PUT through the Lex API, recorded as the matching CLI operation.
+    def lex_api(method, path, body=None):
+        parts = path.strip("/").split("/")
+        operation = "describe-bot-locale" if method == "GET" else "update-bot-locale"
+        return fake(
+            "lexv2-models", operation,
+            botId=parts[1], botVersion=parts[3], localeId=parts[5], **(body or {}),
+        )
+    return lex_api
+
+
+SPEECH = {
+    "speech_model_preference": "Advanced",
+    "end_of_turn_confidence_threshold": 0.7,
+    "silence_timeout_ms": 1500,
+}
+
+
 class ItSupportConfigurationTests(unittest.TestCase):
     def run_configuration(self, fake, config=None):
         with mock.patch.dict(os.environ, {
             "LEX_BOT_ID": BOT_ID,
             "LEX_CONFIGURATION": json.dumps(CONFIG if config is None else config),
-        }), mock.patch.object(CONFIGURE, "aws", fake), contextlib.redirect_stdout(io.StringIO()):
+        }), mock.patch.object(CONFIGURE, "aws", fake), \
+                mock.patch.object(CONFIGURE, "lex_api", fake_lex_api(fake)), \
+                contextlib.redirect_stdout(io.StringIO()):
             CONFIGURE.main()
+
+    def test_speech_recognition_updates_every_locale_and_keeps_other_settings(self):
+        fake = FakeAws(existing=True)
+        for settings in fake.locale_settings.values():
+            settings["speechRecognitionSettings"] = {
+                "speechModelPreference": "Standard",
+                "keyTermBoosts": [],
+                "speechModelConfig": None,
+            }
+        fake.locale_settings["pt_BR"]["voiceSettings"] = {"voiceId": "Camila", "engine": "neural"}
+
+        self.run_configuration(fake, {**CONFIG, "speech_recognition": SPEECH})
+
+        updates = {payload["localeId"]: payload for payload in fake.payloads("update-bot-locale")}
+        self.assertEqual(set(updates), set(CONFIG["locales"]))
+        for locale, payload in updates.items():
+            self.assertEqual(payload["speechRecognitionSettings"], {
+                "speechModelPreference": "Advanced",
+                "endOfTurnSettings": {
+                    "confidenceThreshold": 0.7,
+                    "silenceTimeoutInMilliseconds": 1500,
+                },
+            })
+            self.assertEqual(payload["nluIntentConfidenceThreshold"], 0.40)
+            expected_sensitivity = "HighNoiseTolerance" if locale == "en_US" else "Default"
+            self.assertEqual(payload["speechDetectionSensitivity"], expected_sensitivity)
+        self.assertEqual(updates["pt_BR"]["voiceSettings"], {"voiceId": "Camila", "engine": "neural"})
+        self.assertEqual(updates["pt_BR"]["speakerDiarizationSettings"], {"enabled": False})
+
+    def test_speech_recognition_already_set_sends_no_update(self):
+        fake = FakeAws(existing=True)
+        for locale, settings in fake.locale_settings.items():
+            settings["speechRecognitionSettings"] = {
+                "speechModelPreference": "Advanced",
+                "endOfTurnSettings": {
+                    "confidenceThreshold": 0.7,
+                    "silenceTimeoutInMilliseconds": 1500,
+                },
+                "keyTermBoosts": [],
+            }
+            if locale == "en_US":
+                settings["speechDetectionSensitivity"] = "HighNoiseTolerance"
+                settings["speakerDiarizationSettings"] = {"enabled": True}
+
+        self.run_configuration(fake, {**CONFIG, "speech_recognition": SPEECH})
+
+        self.assertEqual(fake.payloads("update-bot-locale"), [])
+        self.assertEqual(len(fake.payloads("build-bot-locale")), len(CONFIG["locales"]))
 
     def test_speech_settings_only_update_english_and_preserve_other_configuration(self):
         fake = FakeAws(existing=True)
@@ -210,7 +279,7 @@ class ItSupportConfigurationTests(unittest.TestCase):
         fake = FakeAws(updated_locale_status="Processing")
         with mock.patch.object(CONFIGURE.time, "monotonic", side_effect=[0, 0, 601]), \
                 mock.patch.object(CONFIGURE.time, "sleep") as sleep:
-            with self.assertRaisesRegex(RuntimeError, "Timed out applying English speech settings"):
+            with self.assertRaisesRegex(RuntimeError, "Timed out applying en_US speech settings"):
                 self.run_configuration(fake)
         sleep.assert_called_once_with(5)
         self.assertEqual(fake.payloads("build-bot-locale"), [])

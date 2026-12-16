@@ -1,5 +1,5 @@
 data "aws_iam_role" "warmup_scheduler" {
-  name = "BTSGSD-IVA-Lambda-Warmup-Scheduler-Role"
+  name = "BTSGSD-PROD-US-Lambda-Warmup-Scheduler-Role" # created by module lambda_warmup_scheduler_role (stage L02a)
 }
 
 resource "aws_iam_role_policy" "warmup_scheduler_invoke" {

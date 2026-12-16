@@ -28,8 +28,9 @@ data "archive_file" "code" {
 }
 
 resource "aws_cloudwatch_log_group" "this" {
-  name = "/aws/lambda/${local.function_name}"
-  tags = var.common_tags
+  name              = "/aws/lambda/${local.function_name}"
+  retention_in_days = 30
+  tags              = var.common_tags
 }
 
 resource "aws_iam_role" "execution" {
@@ -134,6 +135,7 @@ resource "aws_lambda_function" "this" {
     variables = merge(
       {
         STRICT_MODE = "false"
+        LOG_LEVEL   = "INFO"
       },
       module.application_signals.environment_variables,
       {

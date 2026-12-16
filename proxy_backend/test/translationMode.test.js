@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { loadConfig } from "../src/config.js";
 import { createProxyServer } from "../src/server.js";
 import { createTranslationModeSource } from "../src/services/translationMode.js";
-import { VALID_TOKEN, fakeBedrock, fakePolly, fakeTranscribe, fakeTranslate, fakeVerifier, silentLogger, testConfig } from "./helpers.js";
+import { USER1_STUB, fakeBedrock, fakePolly, fakeTranscribe, fakeTranslate, fakeVerifier, silentLogger, testConfig } from "./helpers.js";
 
 const PARAM = "/Abbvie/NovaSonic/Dev/forceBackupTranslation";
 
@@ -42,8 +42,8 @@ async function startServer(translationMode) {
   return { url: `http://127.0.0.1:${port}`, close: () => proxy.shutdown() };
 }
 
-const getMode = (url, { token = VALID_TOKEN, method = "GET" } = {}) =>
-  fetch(`${url}/api/translation-mode`, { method, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+const getMode = (url, { bearer = USER1_STUB, method = "GET" } = {}) =>
+  fetch(`${url}/api/translation-mode`, { method, headers: bearer ? { Authorization: `Bearer ${bearer}` } : {} });
 
 test("switch: only the value \"true\" (any case, spaces ignored) turns it on", async () => {
   for (const [value, expected] of [
@@ -145,8 +145,8 @@ test("GET /api/translation-mode: needs a valid token, returns the switch, is nev
   await source.refresh();
   const server = await startServer(source);
   try {
-    assert.equal((await getMode(server.url, { token: null })).status, 401);
-    assert.equal((await getMode(server.url, { token: "forged.token" })).status, 401);
+    assert.equal((await getMode(server.url, { bearer: null })).status, 401);
+    assert.equal((await getMode(server.url, { bearer: "forged.token" })).status, 401);
     assert.equal((await getMode(server.url, { method: "POST" })).status, 405);
     const on = await getMode(server.url);
     assert.equal(on.status, 200);

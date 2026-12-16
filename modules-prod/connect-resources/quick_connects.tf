@@ -1,84 +1,28 @@
-# User quick connects. The FF Help Desk and HR Help Desk phone quick connects
-# are managed by the connect-queue module.
-# Agent transfer flow passed in by ID. The postcondition stops the quick
-# connects from being created or updated if "Default agent transfer" is
-# wired in from the root module.
-data "aws_connect_contact_flow" "quick_connect" {
-  instance_id     = local.instance_id
-  contact_flow_id = var.quick_connect_flow_id
+# Phone-number quick connects (decision D6: off unless create_quick_connects
+# is true). One per entry in phone_quick_connects (display name => E.164
+# number). They are attached to the US and LATAM main queues (queues.tf), so
+# agents working those queues see them in the Contact Control Panel.
+#
+# Transfers to an external number need outbound calling on the instance and
+# an outbound caller ID on the agent's outbound queue (outbound_caller_id_number_id).
+resource "aws_connect_quick_connect" "phone" {
+  for_each = var.create_quick_connects ? var.phone_quick_connects : {}
 
-  lifecycle {
-    postcondition {
-      condition     = self.name != "Default agent transfer"
-      error_message = "quick_connect_flow_id must be the transfer-to-agent flow, not \"Default agent transfer\"."
+  instance_id = local.instance_id
+  name        = each.key
+  description = "Transfer to ${each.key} (${each.value})"
+
+  quick_connect_config {
+    quick_connect_type = "PHONE_NUMBER"
+
+    phone_config {
+      phone_number = each.value
     }
   }
+
+  tags = merge(var.tags, { Name = each.key })
 }
 
 locals {
-  quick_connect_usernames = toset([
-    var.quick_connect_mahendra_username,
-    var.quick_connect_smita_username,
-    var.quick_connect_govind_username,
-  ])
-}
-
-# Existing users are looked up only when this module does not create them.
-data "aws_connect_user" "quick_connect" {
-  for_each = var.create_users ? toset([]) : local.quick_connect_usernames
-
-  instance_id = local.instance_id
-  name        = each.value
-}
-
-locals {
-  quick_connect_user_ids = {
-    for name in local.quick_connect_usernames :
-    name => var.create_users ? aws_connect_user.this[name].user_id : data.aws_connect_user.quick_connect[name].user_id
-  }
-}
-
-resource "aws_connect_quick_connect" "mahendra_kumar" {
-  instance_id = local.instance_id
-  name        = "Mahendra Kumar"
-
-  quick_connect_config {
-    quick_connect_type = "USER"
-    user_config {
-      user_id         = local.quick_connect_user_ids[var.quick_connect_mahendra_username]
-      contact_flow_id = data.aws_connect_contact_flow.quick_connect.contact_flow_id
-    }
-  }
-
-  tags = merge(var.tags, { Name = "Mahendra Kumar" })
-}
-
-resource "aws_connect_quick_connect" "smita_kulkarni" {
-  instance_id = local.instance_id
-  name        = "Smita Kulkarni"
-
-  quick_connect_config {
-    quick_connect_type = "USER"
-    user_config {
-      user_id         = local.quick_connect_user_ids[var.quick_connect_smita_username]
-      contact_flow_id = data.aws_connect_contact_flow.quick_connect.contact_flow_id
-    }
-  }
-
-  tags = merge(var.tags, { Name = "Smita Kulkarni" })
-}
-
-resource "aws_connect_quick_connect" "govind_khandelwal" {
-  instance_id = local.instance_id
-  name        = "Govind Khandelwal"
-
-  quick_connect_config {
-    quick_connect_type = "USER"
-    user_config {
-      user_id         = local.quick_connect_user_ids[var.quick_connect_govind_username]
-      contact_flow_id = data.aws_connect_contact_flow.quick_connect.contact_flow_id
-    }
-  }
-
-  tags = merge(var.tags, { Name = "Govind Khandelwal" })
+  phone_quick_connect_ids = [for name in sort(keys(aws_connect_quick_connect.phone)) : aws_connect_quick_connect.phone[name].quick_connect_id]
 }

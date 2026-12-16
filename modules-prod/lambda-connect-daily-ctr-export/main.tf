@@ -10,6 +10,9 @@ module "application_signals" {
   source         = "../lambda-application-signals"
   otel_layer_arn = var.otel_layer_arn
   role_name      = aws_iam_role.execution["lambda"].name
+
+  # As in dev: no AWSXRayDaemonWriteAccess on this role.
+  attach_xray_policy = false
 }
 
 # Deploy the core security group before planning these Lambda settings.
@@ -48,13 +51,18 @@ resource "aws_lambda_function" "export" {
     ipv6_allowed_for_dual_stack = false
   }
 
+  # As in dev: no AWS_LAMBDA_EXEC_WRAPPER, so the ADOT layer does not
+  # instrument this function (no Application Signals data from it).
   environment {
     variables = merge(var.environment_variables, {
       CONNECT_INSTANCE_ID = data.aws_connect_instance.selected.id
       S3_BUCKET           = var.s3_bucket_name
       S3_PREFIX           = local.s3_prefix_by_area[var.deployment_area]
       S3_REGION           = data.aws_region.current.region
-    }, module.application_signals.environment_variables)
+      }, {
+      for name, value in module.application_signals.environment_variables :
+      name => value if name != "AWS_LAMBDA_EXEC_WRAPPER"
+    })
   }
 
   logging_config {
@@ -63,7 +71,6 @@ resource "aws_lambda_function" "export" {
   }
 
   depends_on = [
-    aws_iam_role_policy.lambda_access,
     aws_iam_role_policy_attachment.lambda_vpc_access,
   ]
 }

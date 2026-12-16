@@ -3,10 +3,44 @@
 # speechDetectionSensitivity and speakerDiarizationSettings.
 # The deployment identity also needs lex:ListBuiltInIntents,
 # lex:DescribeBotLocale and lex:UpdateBotLocale.
+#
+# Locale speech settings go through the Lex API directly (lex_api), signed
+# with the AWS CLI's own credentials (aws configure export-credentials, AWS CLI
+# 2.9 or later): the AWS CLI model (2.43.7) has no
+# speechRecognitionSettings.endOfTurnSettings, so it can neither send nor keep
+# them. Read-only check (prints the speech settings, changes nothing):
+#   python3 configure_it_support.py --show <bot-id> [locale ...]
+import datetime
+import hashlib
+import hmac
 import json
 import os
 import subprocess
+import sys
 import time
+import urllib.error
+import urllib.request
+
+REGION = "us-east-1"
+LEX_HOST = f"models-v2-lex.{REGION}.amazonaws.com"
+
+# Locale settings UpdateBotLocale replaces; each is sent back as read.
+LOCALE_SETTING_KEYS = (
+    "description",
+    "voiceSettings",
+    "unifiedSpeechSettings",
+    "audioFillerSettings",
+    "speechRecognitionSettings",
+    "generativeAISettings",
+    "speechDetectionSensitivity",
+    "speakerDiarizationSettings",
+    "customInferenceConfiguration",
+)
+
+# Locales added after go-live (fr_CA, then es_ES and pt_PT): the Q in Connect
+# intent returns the Q response, and the custom intents that exist only for
+# the other bots are removed.
+Q_RESPONSE_LOCALES = {"fr_CA", "es_ES", "pt_PT"}
 
 def aws(service, *operation, **payload):
     command = [
@@ -18,6 +52,172 @@ def aws(service, *operation, **payload):
     if result.returncode:
         raise RuntimeError(result.stderr.strip())
     return json.loads(result.stdout) if result.stdout.strip() else {}
+
+
+def credentials():
+    # Same credentials as the aws command (web identity, keys or profile).
+    result = subprocess.run(
+        ["aws", "configure", "export-credentials", "--format", "process"],
+        text=True, capture_output=True,
+    )
+    if result.returncode:
+        raise RuntimeError(
+            "aws configure export-credentials failed (AWS CLI 2.9 or later needed): "
+            + result.stderr.strip()
+        )
+    return json.loads(result.stdout)
+
+
+def _hmac(key, text):
+    return hmac.new(key, text.encode(), hashlib.sha256).digest()
+
+
+def lex_api(method, path, body=None):
+    # Signature Version 4 request to the Lex V2 model API (signing name "lex").
+    creds = credentials()
+    payload = b"" if body is None else json.dumps(body).encode()
+    payload_hash = hashlib.sha256(payload).hexdigest()
+    amz_date = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    date = amz_date[:8]
+
+    headers = {
+        "host": LEX_HOST,
+        "x-amz-content-sha256": payload_hash,
+        "x-amz-date": amz_date,
+    }
+    if body is not None:
+        headers["content-type"] = "application/json"
+    if creds.get("SessionToken"):
+        headers["x-amz-security-token"] = creds["SessionToken"]
+
+    signed_headers = ";".join(sorted(headers))
+    canonical_request = "\n".join([
+        method,
+        path,
+        "",
+        "".join(f"{name}:{headers[name]}\n" for name in sorted(headers)),
+        signed_headers,
+        payload_hash,
+    ])
+    scope = f"{date}/{REGION}/lex/aws4_request"
+    string_to_sign = "\n".join([
+        "AWS4-HMAC-SHA256",
+        amz_date,
+        scope,
+        hashlib.sha256(canonical_request.encode()).hexdigest(),
+    ])
+    key = _hmac(("AWS4" + creds["SecretAccessKey"]).encode(), date)
+    for part in (REGION, "lex", "aws4_request"):
+        key = _hmac(key, part)
+    signature = hmac.new(key, string_to_sign.encode(), hashlib.sha256).hexdigest()
+    headers["authorization"] = (
+        f"AWS4-HMAC-SHA256 Credential={creds['AccessKeyId']}/{scope}, "
+        f"SignedHeaders={signed_headers}, Signature={signature}"
+    )
+
+    request = urllib.request.Request(
+        f"https://{LEX_HOST}{path}",
+        data=payload if body is not None else None,
+        method=method,
+        headers=headers,
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            text = response.read().decode()
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(
+            f"Lex {method} {path} failed: HTTP {error.code} {error.read().decode()}"
+        ) from None
+    return json.loads(text) if text.strip() else {}
+
+
+def locale_path(bot_id, locale):
+    return f"/bots/{bot_id}/botversions/DRAFT/botlocales/{locale}/"
+
+
+def clean(value):
+    # Drop nulls and empty lists from a describe result before sending it back.
+    if isinstance(value, dict):
+        return {
+            key: clean(item) for key, item in value.items()
+            if item is not None and item != []
+        }
+    return value
+
+
+def desired_locale_settings(config, locale, current):
+    # Current locale settings with this module's speech settings applied.
+    settings = {
+        key: clean(current[key])
+        for key in LOCALE_SETTING_KEYS
+        if current.get(key) is not None
+    }
+
+    speech = config.get("speech_recognition")
+    if speech:
+        recognition = dict(settings.get("speechRecognitionSettings", {}))
+        recognition["speechModelPreference"] = speech["speech_model_preference"]
+        recognition["endOfTurnSettings"] = {
+            "confidenceThreshold": speech["end_of_turn_confidence_threshold"],
+            "silenceTimeoutInMilliseconds": int(speech["silence_timeout_ms"]),
+        }
+        settings["speechRecognitionSettings"] = recognition
+
+    # English (en_US) on this bot only; other languages keep their own.
+    if config["bot_name"] == "BTSGSD-PROD-US-IT-Support_Agent" and locale == "en_US":
+        settings["speechDetectionSensitivity"] = "HighNoiseTolerance"
+        settings["speakerDiarizationSettings"] = {"enabled": True}
+
+    return settings
+
+
+def matches(desired, current):
+    # True when every desired value is already set (current may hold more).
+    if isinstance(desired, dict):
+        return isinstance(current, dict) and all(
+            matches(value, current.get(key)) for key, value in desired.items()
+        )
+    return desired == current
+
+
+def apply_locale_settings(config, bot_id, locale):
+    path = locale_path(bot_id, locale)
+    current = lex_api("GET", path)
+    desired = desired_locale_settings(config, locale, current)
+    if matches(desired, current):
+        print(f"{locale}: speech settings already set")
+        return
+
+    lex_api("PUT", path, {
+        **desired,
+        "nluIntentConfidenceThreshold": current["nluIntentConfidenceThreshold"],
+    })
+
+    deadline = time.monotonic() + 600
+    while time.monotonic() < deadline:
+        result = lex_api("GET", path)
+        status = result["botLocaleStatus"]
+        if status == "Failed":
+            raise RuntimeError(
+                f"{locale} locale update failed: {result.get('failureReasons', [])}"
+            )
+        if status in {"NotBuilt", "Built", "ReadyExpressTesting"} and matches(desired, result):
+            print(f"{locale}: speech settings updated")
+            return
+        time.sleep(5)
+    raise RuntimeError(f"Timed out applying {locale} speech settings")
+
+
+def show(bot_id, locales):
+    for locale in locales:
+        current = lex_api("GET", locale_path(bot_id, locale))
+        print(json.dumps({
+            "localeId": locale,
+            "botLocaleStatus": current.get("botLocaleStatus"),
+            "speechRecognitionSettings": current.get("speechRecognitionSettings"),
+            "speechDetectionSensitivity": current.get("speechDetectionSensitivity"),
+            "speakerDiarizationSettings": current.get("speakerDiarizationSettings"),
+        }, indent=1))
 
 
 def q_in_connect_signature(locale):
@@ -101,7 +301,7 @@ def main():
                 "dialogCodeHook": {"enabled": False},
                 "fulfillmentCodeHook": {"active": True, "enabled": False},
             }
-            if locale == "fr_CA" and intent["intentName"] == "AmazonQinConnect":
+            if locale in Q_RESPONSE_LOCALES and intent["intentName"] == "AmazonQinConnect":
                 payload["fulfillmentCodeHook"]["postFulfillmentStatusSpecification"] = {
                     "successResponse": {
                         "messageGroups": [{"message": {"plainTextMessage": {
@@ -115,56 +315,19 @@ def main():
             else:
                 aws("lexv2-models", "create-intent", **payload)
 
-        if locale == "fr_CA":
+        if locale in Q_RESPONSE_LOCALES:
             for name in ("voicemail", "virtualQueue", "repeat"):
                 if name in intents:
                     aws("lexv2-models", "delete-intent", **scope, intentId=intents[name])
 
-        # Apply these speech settings only to English (en_US) on this bot.
-        # Other languages retain their existing speech settings.
-        if (
+        # Speech settings: speech_recognition on every locale, plus noise
+        # tolerance and speaker diarization on English (en_US) of this bot.
+        # All other locale settings are sent back as read.
+        if config.get("speech_recognition") or (
             config["bot_name"] == "BTSGSD-PROD-US-IT-Support_Agent"
             and locale == "en_US"
         ):
-            current = aws("lexv2-models", "describe-bot-locale", **scope)
-            settings = {
-                key: current[key]
-                for key in (
-                    "description",
-                    "voiceSettings",
-                    "unifiedSpeechSettings",
-                    "audioFillerSettings",
-                    "speechRecognitionSettings",
-                    "generativeAISettings",
-                )
-                if current.get(key) is not None
-            }
-            aws(
-                "lexv2-models", "update-bot-locale",
-                **scope,
-                **settings,
-                nluIntentConfidenceThreshold=current["nluIntentConfidenceThreshold"],
-                speechDetectionSensitivity="HighNoiseTolerance",
-                speakerDiarizationSettings={"enabled": True},
-            )
-
-            deadline = time.monotonic() + 600
-            while time.monotonic() < deadline:
-                result = aws("lexv2-models", "describe-bot-locale", **scope)
-                status = result["botLocaleStatus"]
-                if status == "Failed":
-                    raise RuntimeError(
-                        f"English locale update failed: {result.get('failureReasons', [])}"
-                    )
-                if status in {"NotBuilt", "Built", "ReadyExpressTesting"}:
-                    if (
-                        result.get("speechDetectionSensitivity") == "HighNoiseTolerance"
-                        and result.get("speakerDiarizationSettings", {}).get("enabled") is True
-                    ):
-                        break
-                time.sleep(5)
-            else:
-                raise RuntimeError("Timed out applying English speech settings")
+            apply_locale_settings(config, bot_id, locale)
 
         aws("lexv2-models", "build-bot-locale", **scope)
         aws("lexv2-models", "wait", "bot-locale-built", **scope)
@@ -198,6 +361,21 @@ def main():
         },
         "sentimentAnalysisSettings": {"detectSentiment": False},
     }
+    # UpdateBotAlias replaces the whole alias configuration: without this
+    # block every run would remove the alias's conversation logs.
+    log_group_arn = config.get("text_log_group_arn")
+    if log_group_arn:
+        if log_group_arn.endswith(":*"):
+            log_group_arn = log_group_arn[:-2]
+        alias_payload["conversationLogSettings"] = {
+            "textLogSettings": [{
+                "enabled": True,
+                "destination": {"cloudWatch": {
+                    "cloudWatchLogGroupArn": log_group_arn,
+                    "logPrefix": config["alias_name"],
+                }},
+            }],
+        }
     if alias_id:
         aws(
             "lexv2-models", "update-bot-alias",
@@ -276,4 +454,7 @@ def main():
     }, indent=2))
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 2 and sys.argv[1] == "--show":
+        show(sys.argv[2], sys.argv[3:] or ["en_US", "pt_BR", "es_419", "fr_CA", "es_ES", "pt_PT"])
+    else:
+        main()

@@ -2424,6 +2424,7 @@ const onConnectInitialized = (connectAgent) => {
   const connectAgentConfiguration = connectAgent.getConfiguration();
   CurrentUser["currentUser_ConnectUsername"] =
     connectAgentConfiguration.username;
+  showConnectUsername(connectAgentConfiguration.username);
 
   subscribeToAgentEvents();
   subscribeToContactEvents();
@@ -2433,6 +2434,20 @@ const onConnectInitialized = (connectAgent) => {
     //console.info(`${LOGGER_PREFIX} - softphoneManager`, softphoneManager);
   });
 };
+
+/** Shows the Amazon Connect username next to the user icon in the header (full name as the tooltip). */
+function showConnectUsername(username) {
+  const label = document.getElementById("userProfileName");
+  const button = document.getElementById("userProfileButton");
+  const name = typeof username === "string" ? username.trim() : "";
+  if (!label || !name) return;
+  label.textContent = name;
+  label.classList.remove("hidden");
+  if (button) {
+    button.title = name;
+    button.setAttribute("aria-label", `User Profile: ${name}`);
+  }
+}
 
 function subscribeToAgentEvents() {
   // Subscribe to Agent Events from Streams API, and handle Agent events with functions defined above

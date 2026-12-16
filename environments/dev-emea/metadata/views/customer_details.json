@@ -1,0 +1,161 @@
+{
+  "Head": {
+    "Configuration": {
+      "Layout": {
+        "Columns": [
+          12
+        ]
+      }
+    },
+    "Title": "Customer Details"
+  },
+  "Body": [
+    {
+      "_id": "Container_Hidden_AutoPopup",
+      "Type": "Container",
+      "Props": {
+        "HideBorder": true,
+        "Visibility": false
+      },
+      "Content": [
+        {
+          "_id": "Link_AutoPopup_Hidden",
+          "Type": "Link",
+          "Props": {
+            "Type": "external",
+            "Url": "$.ScreenPopURL",
+            "AutoOpen": true
+          },
+          "Content": [
+            ""
+          ]
+        }
+      ]
+    },
+    {
+      "_id": "Section_1734568001",
+      "Type": "Section",
+      "Props": {
+        "Heading": "Customer Information",
+        "Visibility": true
+      },
+      "Content": [
+        {
+          "_id": "AttributeSection_1734568002",
+          "Type": "AttributeSection",
+          "Props": {
+            "Columns": "2",
+            "Items": [
+              {
+                "Label": "Caller Name",
+                "Value": "$.CallerName"
+              },
+              {
+                "Label": "User Status",
+                "Value": "$.UserStatus"
+              },
+              {
+                "Label": "User ID",
+                "Value": "$.UserId"
+              },
+              {
+                "Label": "Email",
+                "Value": "$.Email"
+              },
+              {
+                "Label": "UPI",
+                "Value": "$.UPI"
+              },
+              {
+                "Label": "Dialed Number",
+                "Value": "$.Dialed_Number"
+              },
+              {
+                "Label": "Verification Status",
+                "Value": "$.VerificationStatus"
+              },
+              {
+                "Label": "Verified Via",
+                "Value": "$.VerifiedVia"
+              },
+              {
+                "Label": "Intent",
+                "Value": "$.Intent"
+              },
+              {
+                "Label": "Preferred Language",
+                "Value": "$.Customer_Prefferred_Language"
+              }
+            ]
+          },
+          "Content": [],
+          "Configuration": {
+            "Layout": {
+              "Columns": 3
+            }
+          }
+        },
+        {
+          "_id": "Container_1792770100000",
+          "Type": "Container",
+          "Props": {
+            "HideBorder": false,
+            "Visibility": true
+          },
+          "Content": [
+            {
+              "_id": "TextBox_1792770600000",
+              "Type": "TextBox",
+              "Props": {
+                "Variant": "h3",
+                "TextAlign": "left",
+                "FontWeight": "bold",
+                "FontSize": "heading-m"
+              },
+              "Content": [
+                "Call Summary"
+              ]
+            },
+            {
+              "_id": "TextBox_1792769100000",
+              "Type": "TextBox",
+              "Props": {
+                "Variant": "p",
+                "TextAlign": "left",
+                "FontWeight": "normal",
+                "FontSize": "body-m"
+              },
+              "Content": [
+                "$.CallSummary"
+              ]
+            }
+          ],
+          "Configuration": {
+            "Style": {
+              "--container-background-color": "#f5f9fa",
+              "--container-border-color": "#077398",
+              "--container-border-width": "2px",
+              "--container-padding-top": "20px",
+              "--container-padding-bottom": "20px"
+            },
+            "Layout": {
+              "Columns": 12
+            }
+          }
+        }
+      ],
+      "Configuration": {
+        "Style": {
+          "--section-background-color": "#ffffff",
+          "--section-border-radius": "12px",
+          "--section-padding-top": "24px",
+          "--section-padding-bottom": "24px",
+          "--section-padding-left": "24px",
+          "--section-padding-right": "24px",
+          "--section-heading-font-size": "1.25rem",
+          "--section-heading-font-weight": "700"
+        }
+      }
+    }
+  ]
+}

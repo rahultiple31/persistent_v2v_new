@@ -72,7 +72,12 @@ locals {
   # btsgsd-SupportAgent v43 tools (assets/tools/*.json, API field names). Only
   # Retrieve's two dev-only IDs are replaced: the assistant, and the assistant
   # association with the shared knowledge base.
-  mirrored_tool_names = ["Retrieve", "Complete", "Escalate"]
+  # Without a knowledge base there is nothing for Retrieve to search, so it is
+  # left out and only Complete and Escalate are mirrored.
+  has_knowledge_base  = var.knowledge_base_id != null
+  mirrored_tool_names = local.has_knowledge_base ? ["Retrieve", "Complete", "Escalate"] : ["Complete", "Escalate"]
+  # Every tool file name, used to stop tool_configurations redefining any of them.
+  reserved_tool_names = ["Retrieve", "Complete", "Escalate"]
   mirrored_tools = [
     for name in local.mirrored_tool_names : jsondecode(replace(
       replace(
@@ -81,7 +86,7 @@ locals {
         jsonencode(var.assistant_id)
       ),
       "\"__ASSISTANT_ASSOCIATION_IDS__\"",
-      jsonencode(jsonencode([awscc_wisdom_assistant_association.knowledge_base.assistant_association_id]))
+      jsonencode(jsonencode([for association in awscc_wisdom_assistant_association.knowledge_base : association.assistant_association_id]))
     ))
   ]
 
@@ -144,6 +149,8 @@ locals {
 # The dev Retrieve tool searches btsgsd-knowledgebase through its assistant
 # association; the V2V assistant gets its own association with the same base.
 resource "awscc_wisdom_assistant_association" "knowledge_base" {
+  count = local.has_knowledge_base ? 1 : 0
+
   assistant_id     = var.assistant_id
   association_type = "KNOWLEDGE_BASE"
   association = {
@@ -177,13 +184,18 @@ resource "awscc_wisdom_ai_prompt" "support" {
 }
 
 # A new prompt version is published whenever the prompt changes.
+# replace_triggered_by publishes it in the same apply: the provider keeps the
+# prompt's modified_time_seconds at its old value during plan, so tying the
+# version to that attribute only published a new version on the NEXT apply
+# (plan run 5964256: prompt and agent updated, no new versions). The version is
+# taken from the prompt's current $LATEST, so modified_time_seconds is not sent.
 resource "awscc_wisdom_ai_prompt_version" "support" {
-  assistant_id          = var.assistant_id
-  ai_prompt_id          = awscc_wisdom_ai_prompt.support.ai_prompt_id
-  modified_time_seconds = awscc_wisdom_ai_prompt.support.modified_time_seconds
+  assistant_id = var.assistant_id
+  ai_prompt_id = awscc_wisdom_ai_prompt.support.ai_prompt_id
 
   lifecycle {
     create_before_destroy = true
+    replace_triggered_by  = [awscc_wisdom_ai_prompt.support]
   }
 }
 
@@ -198,7 +210,7 @@ resource "awscc_wisdom_ai_agent" "support" {
     orchestration_ai_agent_configuration = {
       connect_instance_arn          = var.connect_instance_arn
       locale                        = try(local.source_configuration.Locale, null)
-      orchestration_ai_guardrail_id = try(local.source_configuration.OrchestrationAIGuardrailId, null)
+      orchestration_ai_guardrail_id = local.guardrail_version_id # guardrails.tf
       orchestration_ai_prompt_id    = awscc_wisdom_ai_prompt_version.support.ai_prompt_version_id
       tool_configurations           = local.tool_configurations
     }
@@ -206,24 +218,25 @@ resource "awscc_wisdom_ai_agent" "support" {
 
   lifecycle {
     precondition {
-      condition     = length(local.mirrored_tools) == 3 && alltrue([for index, tool in local.mirrored_tools : tool.toolName == local.mirrored_tool_names[index]])
+      condition     = length(local.mirrored_tools) == length(local.mirrored_tool_names) && alltrue([for index, tool in local.mirrored_tools : tool.toolName == local.mirrored_tool_names[index]])
       error_message = "assets/tools must hold the Retrieve, Complete and Escalate tool definitions."
     }
     precondition {
-      condition     = !anytrue([for tool in var.tool_configurations : contains([for name in local.mirrored_tool_names : lower(name)], lower(tool.ToolName))])
+      condition     = !anytrue([for tool in var.tool_configurations : contains([for name in local.reserved_tool_names : lower(name)], lower(tool.ToolName))])
       error_message = "tool_configurations must not redefine Retrieve, Complete or Escalate; they come from assets/tools."
     }
   }
 }
 
 # A new agent version is published whenever the agent changes; flows use it.
+# Same as the prompt version: replace_triggered_by publishes it in the same apply.
 resource "awscc_wisdom_ai_agent_version" "support" {
-  assistant_id          = var.assistant_id
-  ai_agent_id           = awscc_wisdom_ai_agent.support.ai_agent_id
-  modified_time_seconds = awscc_wisdom_ai_agent.support.modified_time_seconds
+  assistant_id = var.assistant_id
+  ai_agent_id  = awscc_wisdom_ai_agent.support.ai_agent_id
 
   lifecycle {
     create_before_destroy = true
+    replace_triggered_by  = [awscc_wisdom_ai_agent.support]
   }
 }
 

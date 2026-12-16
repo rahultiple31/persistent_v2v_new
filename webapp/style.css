@@ -300,6 +300,19 @@ h5 {
 .user-profile-btn:hover {
   color: rgba(255, 255, 255, 0.75);
 }
+/* Amazon Connect username next to the icon; a long one is cut off, the full one is the button's tooltip */
+.user-profile-name {
+  margin-left: 6px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6em;
+  font-weight: 500;
+}
+.user-profile-name.hidden {
+  display: none;
+}
 .user-profile-dropdown {
   position: absolute;
   top: calc(100% + 10px);

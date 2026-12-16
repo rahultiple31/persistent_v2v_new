@@ -14,7 +14,7 @@ import { ALLOWED_ORIGIN, end, runClient, silentLogger, start, startTestServer, t
 
 const PING = "https://sso.example.com";
 const CLIENT_ID = "v2v.client";
-const SECRET = "s3cret value+/=";
+const CLIENT_STUB_VALUE = "s3cret value+/=";
 const KEY_1 = "session-key-one-0123456789abcdefghij";
 const KEY_2 = "session-key-two-0123456789abcdefghij";
 const MINUTE = 60_000;
@@ -49,12 +49,12 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 
 /** Ping's token, revocation and userinfo endpoints, as a fetch function. */
 function fakePing() {
-  const ping = { calls: [], secret: SECRET, nonce: null, idClaims: {}, userinfo: { sub: "agent1" }, refresh: "ok", refreshClaims: {}, refreshes: 0 };
+  const ping = { calls: [], clientValue: CLIENT_STUB_VALUE, nonce: null, idClaims: {}, userinfo: { sub: "agent1" }, refresh: "ok", refreshClaims: {}, refreshes: 0 };
   ping.fetch = async (url, init = {}) => {
     const path = new URL(url).pathname;
     const form = init.body ? Object.fromEntries(new URLSearchParams(init.body)) : {};
     ping.calls.push({ path, headers: init.headers ?? {}, form });
-    const clientOk = init.headers?.Authorization === `Basic ${Buffer.from(`${formEncode(CLIENT_ID)}:${formEncode(ping.secret)}`).toString("base64")}`;
+    const clientOk = init.headers?.Authorization === `Basic ${Buffer.from(`${formEncode(CLIENT_ID)}:${formEncode(ping.clientValue)}`).toString("base64")}`;
     if (path === "/as/token.oauth2") {
       if (!clientOk) return json(401, { error: "invalid_client", error_description: "Invalid client or client credentials." });
       if (form.grant_type === "authorization_code") {
@@ -103,7 +103,7 @@ async function setup({ env = {} } = {}) {
   const clock = { now: Date.now() };
   const ping = fakePing();
   const keys = { values: [KEY_1] };
-  const clientSecret = { current: SECRET, next: SECRET, refreshed: 0, async refresh() { this.refreshed++; this.current = this.next; } };
+  const clientSecret = { current: CLIENT_STUB_VALUE, next: CLIENT_STUB_VALUE, refreshed: 0, async refresh() { this.refreshed++; this.current = this.next; } };
   const sessionAuth = createSessionAuth({
     settings: config.bff,
     oidc: createOidcClient(config.bff.oidc, { clientSecret, fetchImpl: ping.fetch, jwks: JWKS }),
@@ -237,8 +237,8 @@ test("Sign-in: an answer that does not match the browser's sign-in, or a Ping th
   const wrongState = await signIn(ctx, { state: "not-the-state" });
   assert.equal(wrongState.cookie, undefined);
   assert.match(wrongState.back.headers.location, /^\/\?error=sign_in_failed&error_description=/);
-  ctx.ping.secret = "a different secret";
-  ctx.clientSecret.next = SECRET; // the secret in Secrets Manager has not changed: no second try helps
+  ctx.ping.clientValue = "a different secret";
+  ctx.clientSecret.next = CLIENT_STUB_VALUE; // the secret in Secrets Manager has not changed: no second try helps
   const refused = await signIn(ctx);
   assert.equal(refused.cookie, undefined);
   assert.match(new URL(refused.back.headers.location, ALLOWED_ORIGIN).searchParams.get("error_description"), /did not accept the V2V server's credentials/);
@@ -248,7 +248,7 @@ test("Sign-in: an answer that does not match the browser's sign-in, or a Ping th
 
 test("Sign-in: after a secret rotation, Ping's invalid_client reads the new secret at once and the sign-in works", async () => {
   const ctx = await setup();
-  ctx.ping.secret = "rotated secret";
+  ctx.ping.clientValue = "rotated secret";
   ctx.clientSecret.next = "rotated secret";
   const { cookie } = await signIn(ctx);
   assert.ok(cookie);
@@ -366,7 +366,7 @@ test("Ping unreachable: the error names the network cause (name lookup, refused,
     cause: Object.assign(new Error("getaddrinfo ENOTFOUND sso.example.com"), { code: "ENOTFOUND" }),
   });
   const client = createOidcClient(config.bff.oidc, {
-    clientSecret: { current: SECRET, refresh: async () => {} },
+    clientSecret: { current: CLIENT_STUB_VALUE, refresh: async () => {} },
     fetchImpl: async () => {
       throw lookupFailed;
     },

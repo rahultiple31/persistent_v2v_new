@@ -1,0 +1,2133 @@
+{
+  "start": "-PT24H",
+  "periodOverride": "auto",
+  "widgets": [
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 0,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "IVR Flows - ContactFlowFatalErrors (Critical)",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Connect",
+            "ContactFlowFatalErrors",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "ContactFlow",
+            "ContactFlowName",
+            "BTSGSD-PROD-US-Views",
+            {
+              "label": "BTSGSD-PROD-US-Views",
+              "stat": "Sum",
+              "period": 60
+            }
+          ],
+          [
+            "AWS/Connect",
+            "ContactFlowFatalErrors",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "ContactFlow",
+            "ContactFlowName",
+            "BTSGSD-PROD-US-SurveyFlow",
+            {
+              "label": "BTSGSD-PROD-US-SurveyFlow",
+              "stat": "Sum",
+              "period": 60
+            }
+          ],
+          [
+            "AWS/Connect",
+            "ContactFlowFatalErrors",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "ContactFlow",
+            "ContactFlowName",
+            "BTSGSD-PROD-US-Main-IB-Flow",
+            {
+              "label": "BTSGSD-PROD-US-Main-IB-Flow",
+              "stat": "Sum",
+              "period": 60
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8,
+      "y": 0,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "IVR Flows - ContactFlowErrors (High)",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Connect",
+            "ContactFlowErrors",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "ContactFlow",
+            "ContactFlowName",
+            "BTSGSD-PROD-US-Views",
+            {
+              "label": "BTSGSD-PROD-US-Views",
+              "stat": "Sum",
+              "period": 300
+            }
+          ],
+          [
+            "AWS/Connect",
+            "ContactFlowErrors",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "ContactFlow",
+            "ContactFlowName",
+            "BTSGSD-PROD-US-SurveyFlow",
+            {
+              "label": "BTSGSD-PROD-US-SurveyFlow",
+              "stat": "Sum",
+              "period": 300
+            }
+          ],
+          [
+            "AWS/Connect",
+            "ContactFlowErrors",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "ContactFlow",
+            "ContactFlowName",
+            "BTSGSD-PROD-US-Main-IB-Flow",
+            {
+              "label": "BTSGSD-PROD-US-Main-IB-Flow",
+              "stat": "Sum",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16,
+      "y": 0,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Queues - QueueCapacityExceededError (Medium)",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Connect",
+            "QueueCapacityExceededError",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "Queue",
+            "QueueName",
+            "BTSGSD-PROD-LATAM-MAIN-QUEUE",
+            {
+              "label": "BTSGSD-PROD-LATAM-MAIN-QUEUE",
+              "stat": "Sum",
+              "period": 300
+            }
+          ],
+          [
+            "AWS/Connect",
+            "QueueCapacityExceededError",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "Queue",
+            "QueueName",
+            "BTSGSD-PROD-LATAM-OUT-QUEUE",
+            {
+              "label": "BTSGSD-PROD-LATAM-OUT-QUEUE",
+              "stat": "Sum",
+              "period": 300
+            }
+          ],
+          [
+            "AWS/Connect",
+            "QueueCapacityExceededError",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "Queue",
+            "QueueName",
+            "BTSGSD-PROD-US-MAIN-QUEUE",
+            {
+              "label": "BTSGSD-PROD-US-MAIN-QUEUE",
+              "stat": "Sum",
+              "period": 300
+            }
+          ],
+          [
+            "AWS/Connect",
+            "QueueCapacityExceededError",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "Queue",
+            "QueueName",
+            "BTSGSD-PROD-US-OUT-QUEUE",
+            {
+              "label": "BTSGSD-PROD-US-OUT-QUEUE",
+              "stat": "Sum",
+              "period": 300
+            }
+          ],
+          [
+            "AWS/Connect",
+            "QueueCapacityExceededError",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "Queue",
+            "QueueName",
+            "BTSGSD-PROD-US-VM-QUEUE",
+            {
+              "label": "BTSGSD-PROD-US-VM-QUEUE",
+              "stat": "Sum",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 6,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Connect - CallRecordingUploadError",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Connect",
+            "CallRecordingUploadError",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "CallRecordings",
+            {
+              "label": "CallRecordingUploadError",
+              "stat": "Sum",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8,
+      "y": 6,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Connect - CallsBreachingConcurrencyQuota",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Connect",
+            "CallsBreachingConcurrencyQuota",
+            "InstanceId",
+            "${instance_id}",
+            {
+              "label": "CallsBreachingConcurrencyQuota",
+              "stat": "Sum",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16,
+      "y": 6,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Connect - ThrottledCalls",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Connect",
+            "ThrottledCalls",
+            "InstanceId",
+            "${instance_id}",
+            {
+              "label": "ThrottledCalls",
+              "stat": "Sum",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 12,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Connect - ConcurrentCallsPercentage",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Connect",
+            "ConcurrentCallsPercentage",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "VoiceCalls",
+            {
+              "label": "ConcurrentCallsPercentage",
+              "stat": "Maximum",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 80
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8,
+      "y": 12,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Connect - MisconfiguredPhoneNumbers",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Connect",
+            "MisconfiguredPhoneNumbers",
+            "InstanceId",
+            "${instance_id}",
+            {
+              "label": "MisconfiguredPhoneNumbers",
+              "stat": "Sum",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16,
+      "y": 12,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Connect - MissedCalls",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Connect",
+            "MissedCalls",
+            "InstanceId",
+            "${instance_id}",
+            "MetricGroup",
+            "VoiceCalls",
+            {
+              "label": "MissedCalls",
+              "stat": "Sum",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 18,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "Connect - ToInstancePacketLossRate",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Connect",
+            "ToInstancePacketLossRate",
+            "InstanceId",
+            "${instance_id}",
+            "Participant",
+            "Agent",
+            "Type of Connection",
+            "WebRTC",
+            "Stream Type",
+            "Voice",
+            {
+              "label": "ToInstancePacketLossRate",
+              "stat": "Average",
+              "period": 60
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 0.02
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 16,
+      "y": 18,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "AgentCore Gateway - SystemErrors",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Bedrock-AgentCore",
+            "SystemErrors",
+            "Resource",
+            "${gateway_arn}",
+            {
+              "label": "SystemErrors",
+              "stat": "Sum",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 24,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "AgentCore Gateway - Latency",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Bedrock-AgentCore",
+            "Latency",
+            "Resource",
+            "${gateway_arn}",
+            {
+              "label": "Latency",
+              "stat": "p99",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 1000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "metric",
+      "x": 8,
+      "y": 18,
+      "width": 8,
+      "height": 6,
+      "properties": {
+        "title": "AgentCore Gateway - Throttles",
+        "region": "us-east-1",
+        "view": "timeSeries",
+        "stacked": false,
+        "metrics": [
+          [
+            "AWS/Bedrock-AgentCore",
+            "Throttles",
+            "Resource",
+            "${gateway_arn}",
+            {
+              "label": "Throttles",
+              "stat": "Sum",
+              "period": 300
+            }
+          ]
+        ],
+        "yAxis": {
+          "left": {
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Alarm threshold",
+              "value": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 30,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-voicemail-TranscribeErrorHandler"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 31,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-TranscribeErrorHandler - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-TranscribeErrorHandler-btsgsd-prod-us-east-1-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 31,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-TranscribeErrorHandler - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-TranscribeErrorHandler-btsgsd-prod-us-east-1-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 31,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-TranscribeErrorHandler - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-TranscribeErrorHandler-btsgsd-prod-us-east-1-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 31,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-TranscribeErrorHandler - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-TranscribeErrorHandler-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 37,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-voicemail-VoicemailTimestamper"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 38,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-VoicemailTimestamper - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-VoicemailTimestamper-btsgsd-prod-us-east-1-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 38,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-VoicemailTimestamper - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-VoicemailTimestamper-btsgsd-prod-us-east-1-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 38,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-VoicemailTimestamper - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-VoicemailTimestamper-btsgsd-prod-us-east-1-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 38,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-VoicemailTimestamper - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-VoicemailTimestamper-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 44,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-voicemail-Packager"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 45,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-Packager - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-Packager-btsgsd-prod-us-east-1-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 45,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-Packager - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-Packager-btsgsd-prod-us-east-1-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 45,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-Packager - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-Packager-btsgsd-prod-us-east-1-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 45,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-Packager - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-Packager-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 51,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-voicemail-GuidedTaskPresigner"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 52,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-GuidedTaskPresigner - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-GuidedTaskPresigner-btsgsd-prod-us-east-1-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 52,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-GuidedTaskPresigner - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-GuidedTaskPresigner-btsgsd-prod-us-east-1-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 52,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-GuidedTaskPresigner - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-GuidedTaskPresigner-btsgsd-prod-us-east-1-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 52,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-GuidedTaskPresigner - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-GuidedTaskPresigner-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 58,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-voicemail-RecordingProcessor"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 59,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-RecordingProcessor - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-RecordingProcessor-btsgsd-prod-us-east-1-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 59,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-RecordingProcessor - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-RecordingProcessor-btsgsd-prod-us-east-1-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 59,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-RecordingProcessor - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-RecordingProcessor-btsgsd-prod-us-east-1-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 59,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-RecordingProcessor - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-RecordingProcessor-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 65,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-voicemail-Transcriber"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 66,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-Transcriber - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-Transcriber-btsgsd-prod-us-east-1-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 66,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-Transcriber - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-Transcriber-btsgsd-prod-us-east-1-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 66,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-Transcriber - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-Transcriber-btsgsd-prod-us-east-1-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 66,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-voicemail-Transcriber - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-Transcriber-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 72,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-lex-yesNo"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 73,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-lex-yesNo - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-BTSGSD-lex-yesNo-prod-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 73,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-lex-yesNo - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-lex-yesNo-prod-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 73,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-lex-yesNo - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-lex-yesNo-prod-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 73,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-lex-yesNo - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-BTSGSD-lex-yesNo-prod-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 79,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-lex-QueueFlow-Callback"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 80,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-lex-QueueFlow-Callback - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-BTSGSD-lex-QueueFlow-Callback-prod-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 80,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-lex-QueueFlow-Callback - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-lex-QueueFlow-Callback-prod-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 80,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-lex-QueueFlow-Callback - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-lex-QueueFlow-Callback-prod-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 80,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-lex-QueueFlow-Callback - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-BTSGSD-lex-QueueFlow-Callback-prod-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 86,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-conversionOfQueueMetrics"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 87,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-conversionOfQueueMetrics - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-conversionOfQueueMetrics-prod-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 87,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-conversionOfQueueMetrics - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-conversionOfQueueMetrics-prod-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 87,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-conversionOfQueueMetrics - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-conversionOfQueueMetrics-prod-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 87,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-conversionOfQueueMetrics - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-conversionOfQueueMetrics-prod-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 93,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-connect-daily-ctr-export"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 94,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-connect-daily-ctr-export - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-export-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 94,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-connect-daily-ctr-export - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-export-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 94,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-connect-daily-ctr-export - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-export-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 94,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-connect-daily-ctr-export - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-export-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 100,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-CTR-Survey"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 101,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-CTR-Survey - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-btsgsd-prod-us-east-1-CTR-Survey-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 101,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-CTR-Survey - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-btsgsd-prod-us-east-1-CTR-Survey-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 101,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-CTR-Survey - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-btsgsd-prod-us-east-1-CTR-Survey-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 101,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-CTR-Survey - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-btsgsd-prod-us-east-1-CTR-Survey-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 107,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-connect-daily-ctr-consolidation"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 108,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-connect-daily-ctr-consolidation - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-consolidation-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 108,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-connect-daily-ctr-consolidation - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-consolidation-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 108,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-connect-daily-ctr-consolidation - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-consolidation-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 108,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-connect-daily-ctr-consolidation - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-consolidation-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 114,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-Nextthink_Handoff"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 115,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-Nextthink_Handoff - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-Nextthink_Handoff_btsgsd-prod-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 115,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-Nextthink_Handoff - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-Nextthink_Handoff_btsgsd-prod-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 115,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-Nextthink_Handoff - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-Nextthink_Handoff_btsgsd-prod-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 115,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-Nextthink_Handoff - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-Nextthink_Handoff_btsgsd-prod-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 121,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-SNOW"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 122,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-SNOW - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-SNOW_btsgsd-prod-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 122,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-SNOW - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-SNOW_btsgsd-prod-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 122,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-SNOW - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-SNOW_btsgsd-prod-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 122,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-SNOW - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-SNOW_btsgsd-prod-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 128,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-ServiceNow_Interaction"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 129,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-ServiceNow_Interaction - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-ServiceNow_Interaction_btsgsd-prod-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 129,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-ServiceNow_Interaction - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-ServiceNow_Interaction_btsgsd-prod-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 129,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-ServiceNow_Interaction - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-ServiceNow_Interaction_btsgsd-prod-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 129,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-ServiceNow_Interaction - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-ServiceNow_Interaction_btsgsd-prod-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 135,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-UpdateSessionAttributes"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 136,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-UpdateSessionAttributes - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-UpdateSessionAttributes-prod-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 136,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-UpdateSessionAttributes - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-UpdateSessionAttributes-prod-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 136,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-UpdateSessionAttributes - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-UpdateSessionAttributes-prod-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 136,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-UpdateSessionAttributes - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-UpdateSessionAttributes-prod-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 142,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-silence_guard"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 143,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-silence_guard - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-NonSSO-silence_guard-prod-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 143,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-silence_guard - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-NonSSO-silence_guard-prod-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 143,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-silence_guard - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-NonSSO-silence_guard-prod-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 143,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-silence_guard - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-NonSSO-silence_guard-prod-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 149,
+      "width": 24,
+      "height": 1,
+      "properties": {
+        "markdown": "## BTSGSD-PROD-US-views"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 150,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-views - Error Rate % (alarm: Critical > 5)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Critical-Lambda-BTSGSD-Abbvie-views-prod-Errors-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 150,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-views - Throttles (alarm: High >= 1)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-Abbvie-views-prod-Throttles-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 150,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-views - Duration p99 ms (alarm: High > 80% timeout)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-Abbvie-views-prod-Duration-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 150,
+      "width": 6,
+      "height": 6,
+      "properties": {
+        "title": "[Lambda] BTSGSD-PROD-US-views - ConcurrentExecutions (alarm: Medium > 80% limit)",
+        "view": "timeSeries",
+        "stacked": false,
+        "annotations": {
+          "alarms": [
+            "${alarm_arn_prefix}ALARM-Medium-Lambda-BTSGSD-Abbvie-views-prod-ConcurrentExecutions-prod"
+          ]
+        },
+        "region": "us-east-1"
+      }
+    }
+  ]
+}

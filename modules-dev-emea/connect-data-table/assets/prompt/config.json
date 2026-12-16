@@ -1,0 +1,15 @@
+{
+  "name": "BTSGSD-DEV-EMEA-PROMPT-DATATABLE",
+  "stack_name": "BTSGSD-DEV-EMEA-SurveyDataTable",
+  "logical_id": "SurveyTableRecoveryV2",
+  "template_description": "Amazon Connect survey, callback and voicemail messages.",
+  "description": "Survey, callback and voicemail configuration by language.",
+  "primary_columns": [
+    "Language"
+  ],
+  "phone_columns": [],
+  "hashed_record_ids": false,
+  "use_s3": true,
+  "expected_columns": 51,
+  "expected_rows": 6
+}

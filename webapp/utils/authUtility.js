@@ -73,7 +73,7 @@ async function resolveEndpoints() {
 // PKCE verifier and state for the sign-in in progress. They live in this tab's sessionStorage from the
 // redirect to the identity provider until the redirect back, and are removed as soon as they are used.
 const PKCE_VERIFIER_KEY = "v2vPkceVerifier";
-const OAUTH_STATE_KEY = "v2vOAuthState";
+const OAUTH_STATE = "v2vOAuthState";
 
 function base64Url(bytes) {
   let binary = "";
@@ -102,7 +102,7 @@ export async function getLoginUrl() {
   const state = randomToken(16);
   const challenge = base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
-  sessionStorage.setItem(OAUTH_STATE_KEY, state);
+  sessionStorage.setItem(OAUTH_STATE, state);
 
   const params = new URLSearchParams({
     client_id: AUTH_CONFIG.clientId,
@@ -132,10 +132,10 @@ export async function handleRedirect() {
   const code = urlParams.get("code");
 
   if (code) {
-    const expectedState = sessionStorage.getItem(OAUTH_STATE_KEY);
+    const expectedState = sessionStorage.getItem(OAUTH_STATE);
     const verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY);
     // One use only, and the code leaves the address bar whatever happens next.
-    sessionStorage.removeItem(OAUTH_STATE_KEY);
+    sessionStorage.removeItem(OAUTH_STATE);
     sessionStorage.removeItem(PKCE_VERIFIER_KEY);
     window.history.replaceState({}, document.title, window.location.pathname);
 

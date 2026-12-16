@@ -75,21 +75,23 @@ export const PHONE_COUNTRY_CODE_LANGUAGE_MAP = [
 ];
 
 /**
- * The nine languages this deployment supports, in dropdown order.
+ * The ten languages this deployment supports, in dropdown order.
  *
  * Trimmed from 22 deliberately. Every entry here is backed end to end:
  * an Amazon Transcribe locale (TRANSCRIBE_LANGUAGE_MAP) and an Amazon Polly
- * voice (POLLY_FALLBACK_VOICE_MAP). Six of them — en, fr, de, it, es, pt — also
- * have a native Nova 2 Sonic voice and a target-language interpreter prompt
- * (pt since fix 7); the other three (nl, ja, zh) are not Nova 2 Sonic languages
- * and have no Nova Sonic voice, so calls in them are translated by Transcribe +
- * Translate + Polly (fix 9, NOVA_SONIC_LANGUAGES).
+ * voice (POLLY_FALLBACK_VOICE_MAP). Seven of them — en, fr, de, hi, it, es, pt —
+ * also have a native Nova 2 Sonic voice; six have a target-language interpreter
+ * prompt (pt since fix 7; hi uses the English prompt, added for testing). The
+ * other three (nl, ja, zh) are not Nova 2 Sonic languages and have no Nova Sonic
+ * voice, so calls in them are translated by Transcribe + Translate + Polly
+ * (fix 9, NOVA_SONIC_LANGUAGES).
  */
 export const NOVA_INTERPRETER_LANGUAGES = [
   { code: "en", name: "English" },
   { code: "nl", name: "Dutch" },
   { code: "fr", name: "French" },
   { code: "de", name: "German" },
+  { code: "hi", name: "Hindi" },
   { code: "it", name: "Italian" },
   { code: "pt", name: "Portuguese" },
   { code: "es", name: "Spanish" },
@@ -104,7 +106,7 @@ export const NOVA_INTERPRETER_LANGUAGES = [
  * moves there at once when either language is changed to one during the call. Every entry needs a voice
  * in LANGUAGE_VOICE_ID_MAP.
  */
-export const NOVA_SONIC_LANGUAGES = ["en", "fr", "de", "it", "pt", "es"];
+export const NOVA_SONIC_LANGUAGES = ["en", "fr", "de", "hi", "it", "pt", "es"];
 
 // ─── Voice ID mapping ────────────────────────────────────────────────────────
 // Maps NOVA_INTERPRETER_LANGUAGES codes → Nova Sonic voice IDs.
@@ -126,6 +128,7 @@ export const LANGUAGE_VOICE_ID_MAP = {
   en:    "tiffany",   // English – US / India / Australia / UK
   fr:    "ambre",     // French
   de:    "tina",      // German
+  hi:    "kiara",     // Hindi
   it:    "beatrice",  // Italian
   es:    "lupe",      // Spanish
   pt:    "carolina",  // Portuguese (Brazil)

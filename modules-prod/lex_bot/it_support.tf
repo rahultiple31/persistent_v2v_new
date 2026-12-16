@@ -37,6 +37,24 @@ resource "aws_iam_role_policy" "it_support_qinconnect" {
   # An assistant using a customer-managed key also requires key-specific KMS permissions.
 }
 
+# Text conversation logs of the IT Support alias (configure_it_support.py sets
+# them on the alias); the bot role writes to the log group.
+resource "aws_iam_role_policy" "it_support_text_logs" {
+  count = try(var.it_support_configuration.text_log_group_arn, null) != null ? 1 : 0
+
+  name = "${var.bot_name}-text-logs"
+  role = aws_iam_role.lex.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+      Resource = "${trimsuffix(var.it_support_configuration.text_log_group_arn, ":*")}:*"
+    }]
+  })
+}
+
 resource "terraform_data" "it_support_configuration" {
   count = var.it_support_configuration != null ? 1 : 0
 
@@ -82,6 +100,7 @@ resource "terraform_data" "it_support_configuration" {
     aws_lexv2models_bot.this,
     aws_lexv2models_bot_locale.this,
     aws_iam_role_policy.it_support_qinconnect,
+    aws_iam_role_policy.it_support_text_logs,
   ]
 }
 

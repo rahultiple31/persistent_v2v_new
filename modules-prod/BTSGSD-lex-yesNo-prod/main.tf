@@ -1,23 +1,34 @@
-# Existing role must trust lambda.amazonaws.com and include
-# the telemetry permissions required by the selected ADOT layer.
-data "aws_iam_role" "lambda_role" {
+# Execution role, created in prod (it no longer exists there to be looked up).
+# Trust policy as in the prod/dev modules that create their own Lambda roles;
+# its permissions are the policies this module attaches below.
+resource "aws_iam_role" "lambda_role" {
   name = var.iam_role_name
+  tags = var.common_tags
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
 }
 
 resource "aws_iam_role_policy_attachment" "lambda_vpc_access" {
-  role       = data.aws_iam_role.lambda_role.name
+  role       = aws_iam_role.lambda_role.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
 resource "aws_cloudwatch_log_group" "lambda_logs" {
   name              = var.log_group_name
-  retention_in_days = 14
+  retention_in_days = 30
   tags              = var.common_tags
 }
 
 resource "aws_iam_role_policy" "lambda_logs" {
   name = "${var.function_name}-logs"
-  role = data.aws_iam_role.lambda_role.name
+  role = aws_iam_role.lambda_role.name
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -35,7 +46,7 @@ resource "aws_iam_role_policy" "lambda_logs" {
 module "application_signals" {
   source         = "../lambda-application-signals"
   otel_layer_arn = var.otel_layer_arn
-  role_name      = data.aws_iam_role.lambda_role.name
+  role_name      = aws_iam_role.lambda_role.name
 }
 
 # Deploy the core security group before planning these Lambda settings.
@@ -53,7 +64,7 @@ resource "aws_lambda_function" "lambda" {
   filename         = var.zip_path
   source_code_hash = var.package_hash
 
-  role          = data.aws_iam_role.lambda_role.arn
+  role          = aws_iam_role.lambda_role.arn
   handler       = "lambda_function.lambda_handler"
   runtime       = "python3.13"
   architectures = ["x86_64"]

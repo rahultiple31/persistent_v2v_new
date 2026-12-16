@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { WebSocket } from "ws";
 import { CLOSE_CODES } from "../src/server.js";
 import {
-  OTHER_USER_TOKEN,
-  VALID_TOKEN,
+  USER2_STUB,
+  USER1_STUB,
   auth,
   end,
   fakeBedrock,
@@ -19,10 +19,10 @@ import {
   testConfig,
 } from "./helpers.js";
 
-const postFallback = (url, body, { token = VALID_TOKEN, contentType = "application/json" } = {}) =>
+const postFallback = (url, body, { bearer = USER1_STUB, contentType = "application/json" } = {}) =>
   fetch(`${url}/api/fallback`, {
     method: "POST",
-    headers: { "Content-Type": contentType, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { "Content-Type": contentType, ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 
@@ -254,7 +254,7 @@ test("enforces the per-user connection limit", async () => {
 
   assert.equal((await runClient(server.wsUrl, [auth()])).code, CLOSE_CODES.TOO_MANY_CONNECTIONS);
   // A different user is unaffected.
-  const other = await runClient(server.wsUrl, [auth(OTHER_USER_TOKEN), start("nova"), end()]);
+  const other = await runClient(server.wsUrl, [auth(USER2_STUB), start("nova"), end()]);
   assert.equal(other.code, CLOSE_CODES.NORMAL);
   first.close();
   await server.close();
@@ -271,8 +271,8 @@ test("shutdown moves idle pooled sockets off the task with 1012", async () => {
 test("fallback: requires a valid bearer token", async () => {
   const server = await startTestServer();
   const body = { text: "hello", sourceLanguageCode: "en", targetLanguageCode: "es" };
-  assert.equal((await postFallback(server.httpUrl, body, { token: null })).status, 401);
-  assert.equal((await postFallback(server.httpUrl, body, { token: "forged.token" })).status, 401);
+  assert.equal((await postFallback(server.httpUrl, body, { bearer: null })).status, 401);
+  assert.equal((await postFallback(server.httpUrl, body, { bearer: "forged.token" })).status, 401);
   await server.close();
 });
 

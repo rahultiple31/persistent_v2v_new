@@ -75,6 +75,15 @@ resource "aws_lexv2models_intent" "english_customer_queue" {
     enabled = false
   }
 
+  # Lex adds service defaults for these two blocks after create. They are not
+  # set here, so ignore them to stop a perpetual in-place update on every plan.
+  lifecycle {
+    ignore_changes = [
+      initial_response_setting,
+      fulfillment_code_hook[0].post_fulfillment_status_specification,
+    ]
+  }
+
   dynamic "sample_utterance" {
     for_each = toset(each.value)
     content {

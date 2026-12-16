@@ -114,6 +114,17 @@ data "aws_iam_policy_document" "lambda" {
     resources = ["arn:${local.partition}:s3:::${var.connect_recordings_bucket_name}/*"]
   }
 
+  # The recordings bucket is SSE-KMS: reading needs Decrypt on its key.
+  dynamic "statement" {
+    for_each = var.connect_recordings_kms_key_arn == null ? [] : [var.connect_recordings_kms_key_arn]
+
+    content {
+      sid       = "connectrecordingskms"
+      actions   = ["kms:Decrypt"]
+      resources = [statement.value]
+    }
+  }
+
   statement {
     sid       = "xray"
     actions   = ["xray:PutTelemetryRecords", "xray:PutTraceSegments"]

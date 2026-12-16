@@ -8,6 +8,9 @@ module "application_signals" {
   source         = "../lambda-application-signals"
   otel_layer_arn = var.otel_layer_arn
   role_name      = aws_iam_role.execution["lambda"].name
+
+  # X-Ray comes from aws_iam_policy.tracer (iam.tf), as in dev.
+  attach_xray_policy = false
 }
 
 # Deploy the core security group before planning these Lambda settings.
@@ -54,7 +57,7 @@ resource "aws_lambda_function" "survey" {
 
   depends_on = [
     aws_cloudwatch_log_group.survey,
-    aws_iam_role_policy.lambda_access,
     aws_iam_role_policy_attachment.lambda_vpc_access,
+    aws_iam_role_policy_attachment.tracer,
   ]
 }

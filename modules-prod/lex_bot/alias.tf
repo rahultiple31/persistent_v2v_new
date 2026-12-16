@@ -1,9 +1,13 @@
 locals {
-  published_alias_locales = setintersection(var.locale_ids, toset(["en_US", "es_419", "pt_BR", "fr_CA"]))
+  published_alias_locales = setintersection(var.locale_ids, toset(["en_US", "es_419", "pt_BR", "fr_CA", "es_ES", "pt_PT"]))
+
+  # Text conversation logs on the alias. Prod sets alias_text_logs_enabled =
+  # true for its child-directed bots (logs set in the console, 2026-12-10).
+  alias_text_logs = var.alias_configuration != null && coalesce(var.alias_text_logs_enabled, !var.child_directed)
 }
 
 resource "aws_iam_role_policy" "alias_text_logs" {
-  count = var.alias_configuration == null ? 0 : (var.child_directed ? 0 : 1)
+  count = local.alias_text_logs ? 1 : 0
 
   name = "${var.bot_name}-text-logs"
   role = aws_iam_role.lex.name
@@ -39,12 +43,15 @@ resource "aws_lexv2models_bot_version" "alias_text_logs" {
     terraform_data.yesno_locale_build,
     aws_lexv2models_bot_version.yesno_version_1,
     terraform_data.customer_queue_locale_build,
-    terraform_data.french_locale,
+    terraform_data.script_locale,
   ]
 
   lifecycle {
     create_before_destroy = true
-    replace_triggered_by  = [aws_lexv2models_bot.this.data_privacy, terraform_data.french_locale]
+    # french_locale_trigger always exists (script_locale has no instances
+    # without fr_CA/es_ES/pt_PT, and replace_triggered_by fails on a resource
+    # with no instances).
+    replace_triggered_by = [aws_lexv2models_bot.this.data_privacy, terraform_data.french_locale_trigger]
   }
 }
 
@@ -71,7 +78,7 @@ resource "awscc_lex_bot_alias" "this" {
     }
   ]
 
-  conversation_log_settings = var.child_directed ? null : {
+  conversation_log_settings = !local.alias_text_logs ? null : {
     text_log_settings = [{
       enabled = true
       destination = {
@@ -116,10 +123,11 @@ resource "awscc_lex_resource_policy" "connect" {
       Principal = {
         Service = "connect.amazonaws.com"
       }
+      # Sorted, the order AWS returns them in, so the plan shows no diff.
       Action = [
+        "lex:RecognizeMessageAsync",
         "lex:RecognizeText",
         "lex:StartConversation",
-        "lex:RecognizeMessageAsync",
       ]
       Resource = awscc_lex_bot_alias.this[0].arn
       Condition = {

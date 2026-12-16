@@ -32,11 +32,11 @@ variable "prompt_yaml_file" {
 }
 
 variable "knowledge_base_id" {
-  description = "Knowledge base the Retrieve tool searches (the same one the dev agent uses), associated with this assistant."
+  description = "Knowledge base the Retrieve tool searches, associated with this assistant. Null (prod-us: there is no knowledge base) builds the agent without the Retrieve tool."
   type        = string
-  nullable    = false
+  default     = null
   validation {
-    condition     = can(regex("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$", var.knowledge_base_id))
+    condition     = var.knowledge_base_id == null || can(regex("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$", var.knowledge_base_id))
     error_message = "knowledge_base_id must be a knowledge base UUID."
   }
 }

@@ -151,3 +151,47 @@ stages:
               SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
               AWS_OIDC_ROLE_ARN: $(AWS_DEV_OIDC_ROLE_ARN)
               AWS_REGION: $(awsRegion)
+
+          # The task definition points at :latest, so ECS only runs the new
+          # image after a new deployment. Roll the service onto it and wait:
+          # if the new tasks fail, the circuit breaker rolls back to the old
+          # image, and this step fails so the run does not show success.
+          # Up to 20 minutes: new tasks start and pass health checks, then the
+          # old ones drain (ALB deregistration delay 480 s). Old tasks keep their
+          # open connections until then, so a V2V call still going after the
+          # drain is cut off: do not run this pipeline during a test call.
+          - script: |
+              set -euo pipefail
+              source "$(Build.SourcesDirectory)/scripts/aws-oidc.sh"
+              cluster="$(terraform output -raw ecs_cluster_name)"
+              service="$(terraform output -raw ecs_service_name)"
+
+              deployment_id="$(aws ecs update-service \
+                --cluster "$cluster" --service "$service" \
+                --force-new-deployment --region "$(awsRegion)" \
+                --query "service.deployments[?status=='PRIMARY'].id | [0]" --output text)"
+              echo "Started deployment $deployment_id"
+
+              for _ in $(seq 1 80); do
+                state="$(aws ecs describe-services --cluster "$cluster" --services "$service" \
+                  --region "$(awsRegion)" \
+                  --query "services[0].deployments[?id=='$deployment_id'].rolloutState | [0]" --output text)"
+                echo "Rollout state: $state"
+                case "$state" in
+                  COMPLETED) exit 0 ;;
+                  # None: after a rollback the failed deployment can drop out of the list.
+                  FAILED|None)
+                    echo "##vso[task.logissue type=error]ECS rollout failed or was rolled back; the old image is still running." >&2
+                    exit 1 ;;
+                esac
+                sleep 15
+              done
+              echo "##vso[task.logissue type=error]ECS rollout did not finish within 20 minutes." >&2
+              exit 1
+            displayName: Roll out new image (ECS force new deployment)
+            workingDirectory: $(Build.SourcesDirectory)/environments/${{ parameters.targetEnvironment }}
+            env:
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+              SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+              AWS_OIDC_ROLE_ARN: $(AWS_DEV_OIDC_ROLE_ARN)
+              AWS_REGION: $(awsRegion)

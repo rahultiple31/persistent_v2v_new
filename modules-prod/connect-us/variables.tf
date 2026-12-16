@@ -103,3 +103,22 @@ variable "admin_user_email" {
     error_message = "admin_user_email must be a valid email address."
   }
 }
+
+# Decision D5: Connect instance settings. Off by default. The other D5 items
+# (data streaming, Lex bot management, bot analytics and transcripts, AI agent
+# traces) are not arguments of aws_connect_instance: data streaming is the
+# voicemail_storage Kinesis association; the rest are TODO (see PHASE2_CHANGES.md).
+variable "instance_settings_enabled" {
+  description = "Decision D5: manage the instance settings below. False leaves them unset (no change)."
+  type        = bool
+  default     = false
+}
+
+variable "instance_settings" {
+  description = "Instance settings applied when instance_settings_enabled is true."
+  type = object({
+    contact_lens_enabled      = optional(bool, true)
+    contact_flow_logs_enabled = optional(bool, true)
+  })
+  default = {}
+}

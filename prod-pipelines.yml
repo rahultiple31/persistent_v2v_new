@@ -1,5 +1,10 @@
 # Each run selects one environment folder and its infrastructure module.
-# US uses prod-us; EU uses prod-eu; APAC uses prod-ap.
+# EU uses prod-eu; APAC uses prod-ap.
+# prod-us is NOT deployed by this pipeline. Use prod-us-pipelines.yml (one
+# module) or pipelines/prod-us-deploy-all.yml (every layer, in order). This
+# pipeline plans the whole root without -target, into a per-module state key
+# that matches the prod-us key pattern; running it for prod-us would put the
+# Connect instance into every module's state.
 # Terraform plans the complete selected regional configuration.
 # Existing regional backend keys are preserved.
 # Migrate any resources from the former shared "all" state before applying.
@@ -12,9 +17,8 @@ parameters:
   - name: targetEnvironment
     displayName: Target environment
     type: string
-    default: prod-us
+    default: prod-eu
     values:
-      - prod-us
       - prod-eu
       - prod-ap
 
@@ -77,10 +81,7 @@ variables:
   terraformVersion: '1.10.0'
   workingDirectory: 'environments/${{ parameters.targetEnvironment }}'
   moduleDirectory: 'modules-prod/${{ parameters.targetModule }}'
-  ${{ if eq(parameters.targetEnvironment, 'prod-us') }}:
-    awsRegion: 'us-east-1'
-    backendKey: 'terraform-state/prod/us-east-1/${{ parameters.targetModule }}/terraform.tfstate'
-  ${{ elseif eq(parameters.targetEnvironment, 'prod-eu') }}:
+  ${{ if eq(parameters.targetEnvironment, 'prod-eu') }}:
     awsRegion: 'eu-central-1'
     backendKey: 'terraform-state/prod/eu-central-1/${{ parameters.targetModule }}/terraform.tfstate'
   ${{ elseif eq(parameters.targetEnvironment, 'prod-ap') }}:
@@ -101,6 +102,17 @@ stages:
           vmImage: ubuntu-latest
         steps:
           - checkout: self
+
+          - script: |
+              set -euo pipefail
+              case '${{ parameters.targetEnvironment }}' in
+                prod-eu|prod-ap) ;;
+                *)
+                  echo "##vso[task.logissue type=error]This pipeline deploys prod-eu and prod-ap only. Use prod-us-pipelines.yml or pipelines/prod-us-deploy-all.yml for prod-us." >&2
+                  exit 1
+                  ;;
+              esac
+            displayName: Block prod-us
 
           - task: TerraformInstaller@1
             displayName: Install Terraform

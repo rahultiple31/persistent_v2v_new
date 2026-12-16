@@ -61,12 +61,8 @@ output "prompt_arns" {
 }
 
 output "quick_connect_ids" {
-  description = "Created user quick connect IDs keyed by name."
-  value = {
-    (aws_connect_quick_connect.mahendra_kumar.name)    = aws_connect_quick_connect.mahendra_kumar.quick_connect_id
-    (aws_connect_quick_connect.smita_kulkarni.name)    = aws_connect_quick_connect.smita_kulkarni.quick_connect_id
-    (aws_connect_quick_connect.govind_khandelwal.name) = aws_connect_quick_connect.govind_khandelwal.quick_connect_id
-  }
+  description = "Created phone quick connect IDs keyed by name (empty when create_quick_connects is false)."
+  value       = { for name, quick_connect in aws_connect_quick_connect.phone : name => quick_connect.quick_connect_id }
 }
 
 output "user_ids" {

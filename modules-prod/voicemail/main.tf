@@ -66,7 +66,7 @@ resource "aws_s3_bucket" "this" {
   for_each = local.buckets
 
   bucket              = each.value
-  object_lock_enabled = true
+  object_lock_enabled = false # Never enable Object Lock (PROD_US_SCOPE.md)
   force_destroy       = false
   tags                = merge(var.tags, { Name = each.value })
 

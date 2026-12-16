@@ -4,163 +4,93 @@
   "toolId": "Complete",
   "description": "Close conversation when customer has no more questions",
   "instruction": {
-    "instruction": "Call Complete ONLY in the same response as the spoken closing message that the system prompt defines for the current outcome. The system prompt decides whether to ask \"anything else\" first; never ask it on your own. Never call Complete without spoken text.",
+    "instruction": "Use this tool to end the call. Call it only in the same turn as the closing line, which is always spoken. Never call it while a question is pending, and never send RoutingIntent or call interaction before it.\nCLOSING LINE:\n- Intent contains \"Out of Scope\" or \"Unverified\": no survey - your line carries the full goodbye (\"...Thank you for calling the AbbVie Service Desk. Goodbye.\").\n- Intent starts \"TECHSPOT Handoff\": no survey - short line with NO goodbye; the flow plays it.\n- All others (e.g. after \"No, that's all\"): \"Alright, thanks for confirming.\" - the flow plays the survey.\nINPUTS (all required; send every field, blank when not available):\n- reason: factual reason for the closing reached. Min 8 characters. No placeholders, credentials or \"|\".\n- LanguageDetected, CallSummary, VerificationStatus, VerifiedVia, CallerName, UPI, UserId, UserStatus, Email: same rules as Escalate. CallSummary is MANDATORY and never blank, including emergency closes.\n- Intent: exact value from the prompt's Section 16 list for the closing reached, e.g. \"Password Reset - Existing User\", \"HR - Payroll\", \"Out of Scope - Emergency Request\" (non-medical emergency), \"Out of Scope - Medical Request\", \"Unverified - Verification Failed\", \"TECHSPOT Handoff - Received - Network - Wi-Fi\", \"TECHSPOT Handoff - No Response - Applications - Outlook\". A final clear \"No\" at the Teams receipt check is NOT Complete - it is Escalate with \"TECHSPOT -- Live Agent - <TAG>\".\n- ScreenPopURL: always \"\".",
     "examples": []
   },
   "inputSchema": {
+    "description": "Complete = end the call. Call only in the same turn as the defined closing or receipt line, which is always spoken. Never sends RoutingIntent; never creates Interaction. Never Complete because a caller turn was overlapped, cut off, garbled or unclear; re-ask instead until the question's 3 asks are used. Out of Scope, Unverified and 'TECHSPOT Handoff - No Response' Intents carry the full goodbye in the bot line; all others (including 'TECHSPOT Handoff - Received') get a short line and the flow plays the survey.",
     "additionalProperties": false,
     "type": "object",
     "properties": {
       "reason": {
-        "description": "Factual reason for the branch actually reached; never placeholder, test, TBD, N/A, unknown or null. Call ONLY in the same response as, and after, a nonempty spoken closing <message>; a tool-only Complete is invalid. A pending question blocks Complete unless its defined terminal outcome is reached. UPI availability: after original plus two re-prompts with no clear yes/no, use the NO-VALID-RSP closing and Complete (never Step 6). UPI capture/readback or first-name gates: if the caller SPOKE but no usable answer came after original plus two re-prompts, go to Step 6 instead of Complete; only silence/noise on all three asks may use the NO-VALID-RSP closing. A live-agent request alone is not a need: re-ask the pending question per the prompt. Active speech or partial transcripts block terminal execution. Silence, speech-recognition uncertainty, an agent request, UserNotRegistered or InvalidIdentifier is not a technical failure. For a Veeva/Medcom routing outcome, Complete applies only to an unverified caller outside LATAM (including blank region), after the existing graceful callback close, using Unverified - Verification Failed. A LATAM helpdesk routing outcome uses Escalate regardless of verification: Complete is FORBIDDEN for any Veeva/Medcom need when region is LATAM, verified or unverified (only exception: UPI availability exhausted with no clear yes/no uses the NO-VALID-RSP close); a verified non-LATAM live-agent routing outcome also uses Escalate. This does not override existing question-exhaustion, safety or unrelated-request closure rules. Receipt-only exception: after successful Handoff and the existing initial-plus-two combined Teams-receipt checks, final silence/unclear uses the existing no-response closing content without bot sign-off, then Complete with Intent TechSpot -- No Response. Preserve verification/profile, empty ScreenPopURL, omit RoutingIntent, no Interaction, and factual receipt-not-confirmed summary. Do not claim an agent was requested. Flow owns survey/sign-off speech; survey eligibility must be checked in the flow. HR Active restrictions govern HR routing outcomes only; existing safety and question-exhaustion closes remain allowed with their defined closure Intents.",
-        "not": {
-          "enum": [
-            "placeholder",
-            "Placeholder",
-            "PLACEHOLDER",
-            "test",
-            "TBD",
-            "N/A",
-            "unknown",
-            "null"
-          ]
-        },
         "type": "string",
+        "description": "Factual reason for the exact terminal branch reached. Never placeholder, test, TBD, N/A, unknown, or null; never include a password, PIN, security answer, OTP, MFA code, bank detail, or the vertical-bar character.",
         "minLength": 8
       },
       "VerificationStatus": {
         "type": "string",
-        "description": "Authenticated for trusted registered-phone match, or current UPI match plus first-name confirmation. Otherwise Unauthenticated.",
+        "description": "Authenticated for a matched-phone profile, or after an Authenticated UPI lookup match (no name check). Otherwise Unauthenticated. Exception: medical or emergency close ('Out of Scope - Medical Request' or 'Out of Scope - Emergency Request') always sends Unauthenticated with a blank profile.",
         "enum": [
           "Authenticated",
           "Unauthenticated"
         ]
       },
       "CallSummary": {
-        "description": "ONE factual sentence (about 25 words) composed in this terminal turn: identity path, domain/sub-intent, key answers, outcome and next step. Only facts the caller said; never placeholder text, password, PIN, code, UPI value or the '|' character. For question exhaustion, name the unanswered gate.",
-        "not": {
-          "enum": [
-            "placeholder",
-            "Placeholder",
-            "PLACEHOLDER",
-            "test",
-            "TBD",
-            "N/A",
-            "unknown",
-            "null"
-          ]
-        },
         "type": "string",
+        "description": "One factual English sentence of about 25 words: identity path, domain/sub-intent, key answers and next step. MANDATORY and never blank on every call, including silent transfers and emergency closes. When Interaction was made, reuse its description unchanged. Never the UPI value, credentials/codes or the vertical-bar character.",
         "minLength": 20
       },
       "Email": {
         "type": "string",
-        "description": "Held AbbVie email (CALL CONTEXT when Matched, or current UserLookUp). Empty if unverified."
+        "description": "AbbVie email exactly as returned in the held verified profile. Empty when unverified or no email was returned. Empty on medical/emergency close."
       },
       "LanguageDetected": {
         "type": "string",
-        "description": "The current authorized response language as a BCP-47 locale code: start from the configured initial language and change only after an explicit caller request for a supported language. Do not infer a switch from accent, name, digits, foreign words or a full foreign-language sentence. Send one bare locale token without surrounding spaces or punctuation."
+        "description": "BCP-47 locale of the language currently being spoken (e.g. en-US, es-MX, pt-BR). Starts from initial_language_name and changes only after the caller explicitly asks for a supported language; never from accent, names, digits, foreign words or mixed speech.",
+        "minLength": 2
       },
       "UserId": {
         "type": "string",
-        "description": "Held ServiceNow UserId. Empty if unverified."
+        "description": "ServiceNow UserId exactly as returned in the held verified profile. Empty when unverified. Empty on medical/emergency close."
       },
       "Intent": {
-        "description": "Exactly one allowed label for the branch actually reached. Confirmed TechSpot Teams receipt uses Techspot - Teams Handoff. Exhausted post-Handoff Teams receipt with final silence/unclear uses TechSpot -- No Response, not the original case label or generic Out of Scope label. Final clear No uses Escalate with TechSpot -- Live Agent, not Complete. Other TechSpot question-exhaustion outcomes remain unchanged. For the post-Handoff Teams-receipt question only, intelligible uncertainty such as I am not sure counts as No, not unclear. Within the existing combined initial-plus-two cap, retry before the final opportunity; at the final opportunity use Escalate with TechSpot -- Live Agent, omit RoutingIntent and retain existing Interaction prerequisites. Final silence, unintelligible audio or genuinely ambiguous meaning uses Complete with TechSpot -- No Response. For uncertainty, terminal reason and CallSummary record receipt not confirmed, not definite non-receipt or an explicit agent request. No extra retries or changes to other questions or journeys.",
-        "type": "string",
-        "enum": [
-          "Password Reset - Pre Hire",
-          "Password Reset - New Hire",
-          "Password Reset - Existing User",
-          "Password Reset - Manager Code",
-          "Password Reset - Vendor System",
-          "Password Reset - MFA/PingID",
-          "Password Reset - PingID Re-enable",
-          "Techspot - Device Health",
-          "Techspot - Applications",
-          "Techspot - ComplianceWire",
-          "Techspot - External Access",
-          "Techspot - Other IT",
-          "Techspot - VDI",
-          "Techspot - Network",
-          "Techspot - Teams Handoff",
-          "HR - Payroll",
-          "HR - Benefits",
-          "HR - Verification",
-          "HR - Lifecycle",
-          "HR - LMS/ComplianceWire",
-          "HR - Equipment Return",
-          "HR - Unverified",
-          "Live Agent - Identity Sync",
-          "Live Agent - Hardware",
-          "Live Agent - Mobility",
-          "Live Agent - Manufacturing",
-          "Live Agent - M&A",
-          "Field Force - Direct Routing",
-          "Other - Case Status",
-          "Other - Duplicate",
-          "Other - Catalogue Request",
-          "Record Conflict - Live Agent",
-          "Live Agent - Caller Request",
-          "Patient/Customer - Misroute",
-          "Unverified - Misroute",
-          "Unverified - Manufacturing",
-          "Unverified - M&A",
-          "Unverified - Verification Failed",
-          "Unverified - Lookup Error",
-          "Out of Scope - Unverified/WrongNumber Misroute",
-          "Out of Scope - Medical Request",
-          "Out of Scope - Unrelated Request",
-          "Live Agent - Caller Request - Password Reset - Pre Hire",
-          "Live Agent - Caller Request - Password Reset - New Hire",
-          "Live Agent - Caller Request - Password Reset - Existing User",
-          "Live Agent - Caller Request - Password Reset - Manager Code",
-          "Live Agent - Caller Request - Password Reset - Vendor System",
-          "Live Agent - Caller Request - Password Reset - MFA/PingID",
-          "Live Agent - Caller Request - Password Reset - PingID Re-enable",
-          "Live Agent - Caller Request - Techspot - Device Health",
-          "Live Agent - Caller Request - Techspot - Applications",
-          "Live Agent - Caller Request - Techspot - ComplianceWire",
-          "Live Agent - Caller Request - Techspot - External Access",
-          "Live Agent - Caller Request - Techspot - Other IT",
-          "Live Agent - Caller Request - Techspot - VDI",
-          "Live Agent - Caller Request - Techspot - Network",
-          "Live Agent - Caller Request - Techspot - Teams Handoff",
-          "Live Agent - Caller Request - HR - Payroll",
-          "Live Agent - Caller Request - HR - Benefits",
-          "Live Agent - Caller Request - HR - Verification",
-          "Live Agent - Caller Request - HR - Lifecycle",
-          "Live Agent - Caller Request - HR - LMS/ComplianceWire",
-          "Live Agent - Caller Request - HR - Equipment Return",
-          "Live Agent - Caller Request - HR - Unverified",
-          "Live Agent - Caller Request - Live Agent - Identity Sync",
-          "Live Agent - Caller Request - Live Agent - Hardware",
-          "Live Agent - Caller Request - Live Agent - Mobility",
-          "Live Agent - Caller Request - Field Force - Direct Routing",
-          "Live Agent - Caller Request - Other - Case Status",
-          "Live Agent - Caller Request - Other - Duplicate",
-          "Live Agent - Caller Request - Other - Catalogue Request",
-          "Live Agent - Caller Request - Record Conflict - Live Agent",
-          "TechSpot -- No Response"
+        "description": "Exact case-sensitive Intent from the Aria prompt Intent list for the Complete branch reached; always in the same turn as its spoken line. Self-service success, after 'anything else' No/close or the continuation cap: 'Password Reset - Pre Hire' (M050 start-date guidance, caller needs nothing more, incl. after the continuation cap when the caller does not say they already started), 'Password Reset - New Hire' (both onboarding emails found), 'Password Reset - Existing User' or 'Password Reset - Manager Code' (office laptop/VDI portal guidance), or the HR sub-intent ('HR - Payroll', 'HR - Benefits', 'HR - Verification', 'HR - Lifecycle', 'HR - LMS/ComplianceWire', 'HR - Equipment Return') only when Active is exactly true. Emergency or urgent danger (natural disaster, fire, accident, injury, violence, someone collapsed): 'Out of Scope - Emergency Request'. Non-urgent medical, patient, AbbVie medicine, product information, billing or insurance eligibility: 'Out of Scope - Medical Request'. Wrong number or no usable response before verification: 'Out of Scope - Unverified/WrongNumber Misroute'. Unrelated request: 'Out of Scope - Unrelated Request'. Verified retry exhaustion on any question (silence/unclear after 3 asks, incl. the opening need and TechSpot before Handoff), continuation exhaustion, callback or inability to continue: 'Out of Scope - Verified No Response'. Field Force not eligible and the caller declines further help, repeats the Field Force request after 3 gates are used, or gives a bare yes when M032 is the third gate: 'Out of Scope - Field Force Not Eligible'. Unverified caller close (no UPI, failed verification, non-LATAM Veeva/Medcom, unsupported need, no reason, callback): 'Unverified - Verification Failed'. TechSpot after a successful Handoff: receipt Yes 'TECHSPOT Handoff - Received - <Category> - <Subcategory>'; receipt still uncertain, silent or unclear after 3 checks 'TECHSPOT Handoff - No Response - <Category> - <Subcategory>' (Category = Applications, Device Health, Other IT, External Access, VDI, Network, VPN, Hardware, Printing, Meeting Rooms). Never Complete (these are Escalate): pre-hire caller who says the start date has passed, already started or already works, still cannot log in or asks about the reset again, vendor system, MFA/PingID, PingID re-enable, Security, outage, device unavailable, TechSpot live agent incl. final clear receipt No, mobility, identity sync, case status, duplicate, catalogue request, Manufacturing, M&A, Field Force, HR with Active not true, unverified HR, Veeva/Medcom routes, caller live-agent request and lookup error.",
+        "anyOf": [
+          {
+            "enum": [
+              "Password Reset - Pre Hire",
+              "Password Reset - New Hire",
+              "Password Reset - Existing User",
+              "Password Reset - Manager Code",
+              "HR - Payroll",
+              "HR - Benefits",
+              "HR - Verification",
+              "HR - Lifecycle",
+              "HR - LMS/ComplianceWire",
+              "HR - Equipment Return",
+              "Out of Scope - Medical Request",
+              "Out of Scope - Emergency Request",
+              "Out of Scope - Unverified/WrongNumber Misroute",
+              "Out of Scope - Unrelated Request",
+              "Out of Scope - Verified No Response",
+              "Out of Scope - Field Force Not Eligible",
+              "Unverified - Verification Failed"
+            ]
+          },
+          {
+            "pattern": "^TECHSPOT Handoff - (Received|No Response) - (Applications|Device Health|Other IT|External Access|VDI|Network|VPN|Hardware|Printing|Meeting Rooms) - (?!.* - )[^\\r\\n|]+$"
+          }
         ],
+        "type": "string",
         "minLength": 3
       },
       "ScreenPopURL": {
+        "description": "Always the empty string on Complete.",
+        "default": "",
         "type": "string",
-        "description": "Always empty on Complete. A nonempty spoken closing must precede Complete in the same response; on confirmed Teams receipt the defined short acknowledgement serves.",
-        "default": ""
+        "const": ""
       },
       "CallerName": {
         "type": "string",
-        "description": "FirstName plus LastName from held profile; never spoken. Empty if unverified."
+        "description": "Verified caller's FirstName plus LastName from the held profile, for agent context only and never spoken. Empty when unverified. Empty on medical/emergency close."
       },
       "UserStatus": {
         "type": "string",
-        "description": "Exact held UserStatus, incl. blank/unrecognized; empty if unverified."
+        "description": "UserStatus exactly as returned in the held verified profile, including blank or unrecognized values. Empty when unverified; never infer from dates or replace with a branch label. Empty on medical/emergency close."
       },
       "VerifiedVia": {
         "type": "string",
-        "description": "Phone for trusted ANI match; UPI only after UPI match plus first-name pass; otherwise Unverified.",
+        "description": "Phone for a matched phone lookup; UPI only after an Authenticated UPI lookup match (no name check); otherwise Unverified. Exception: medical/emergency close always sends Unverified.",
         "enum": [
           "Phone",
           "UPI",
@@ -169,22 +99,22 @@
       },
       "UPI": {
         "type": "string",
-        "description": "UPI exactly as returned by the held profile. Empty if unverified."
+        "description": "UPI exactly as returned in the held verified profile. Empty when unverified or no UPI was returned; never use a caller-only or invented value. Empty on medical/emergency close."
       }
     },
     "required": [
       "reason",
-      "VerificationStatus",
-      "CallSummary",
-      "Email",
       "LanguageDetected",
-      "UserId",
-      "Intent",
-      "ScreenPopURL",
-      "CallerName",
-      "UserStatus",
+      "CallSummary",
+      "VerificationStatus",
       "VerifiedVia",
-      "UPI"
+      "CallerName",
+      "UPI",
+      "UserId",
+      "UserStatus",
+      "Email",
+      "Intent",
+      "ScreenPopURL"
     ]
   },
   "userInteractionConfiguration": {

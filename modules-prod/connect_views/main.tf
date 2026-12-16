@@ -1,7 +1,7 @@
 resource "awscc_connect_view" "customer_details" {
   name         = var.view_name
   instance_arn = var.connect_instance_arn
-  description  = "Customer Details View"
+  description  = var.view_description
   actions      = ["Close"]
   template     = var.view_template
 

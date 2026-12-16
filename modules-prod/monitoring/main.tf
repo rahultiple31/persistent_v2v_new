@@ -114,6 +114,8 @@ data "aws_connect_queue" "watched" {
 }
 
 data "aws_cloudformation_stack" "gateway" {
+  count = var.gateway_stack_name != null ? 1 : 0
+
   name = var.gateway_stack_name
 }
 
@@ -123,7 +125,7 @@ data "aws_cloudformation_stack" "gateway" {
 locals {
   percent     = format("%d", var.threshold_ratio * 100)
   instance_id = data.aws_connect_instance.this.id
-  gateway_arn = data.aws_cloudformation_stack.gateway.outputs["GatewayArn"]
+  gateway_arn = try(data.aws_cloudformation_stack.gateway[0].outputs["GatewayArn"], null)
 
   # Settings shared by every alarm. Single-metric alarms override the nulls.
   base = {
@@ -296,6 +298,7 @@ locals {
       comparison_operator = cfg.comparison
       threshold           = cfg.threshold
     })
+    if var.gateway_stack_name != null
   }
 
   alarms = merge(
@@ -361,4 +364,36 @@ resource "aws_cloudwatch_metric_alarm" "this" {
   }
 
   tags = merge(var.tags, { Priority = each.value.priority })
+}
+
+# --------------------------------------------------------------------------
+# Dashboard
+# --------------------------------------------------------------------------
+# The dev dashboard with prod names: Connect flows, queues and instance
+# metrics, the AgentCore gateway, and each Lambda's four alarms (shown from
+# the alarms). The precondition checks that every alarm the template names is
+# created above (e.g. not a Lambda left out of lambda_alarms).
+locals {
+  dashboard_template = file("${path.module}/assets/dashboard.json.tftpl")
+  dashboard_alarms   = distinct(regexall("[$][{]alarm_arn_prefix[}](ALARM-[A-Za-z0-9_.-]+)", local.dashboard_template)[*][0])
+}
+
+resource "aws_cloudwatch_dashboard" "this" {
+  count = var.dashboard_name != null ? 1 : 0
+
+  dashboard_name = var.dashboard_name
+  dashboard_body = jsonencode(jsondecode(templatefile("${path.module}/assets/dashboard.json.tftpl", {
+    instance_id      = local.instance_id
+    gateway_arn      = coalesce(local.gateway_arn, "none")
+    alarm_arn_prefix = "arn:aws:cloudwatch:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:alarm:"
+  })))
+
+  lifecycle {
+    precondition {
+      condition     = length(setsubtract(local.dashboard_alarms, keys(aws_cloudwatch_metric_alarm.this))) == 0
+      error_message = "The dashboard names alarms this module does not create: ${join(", ", setsubtract(local.dashboard_alarms, keys(aws_cloudwatch_metric_alarm.this)))}."
+    }
+  }
+
+  depends_on = [aws_cloudwatch_metric_alarm.this]
 }

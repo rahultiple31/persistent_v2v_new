@@ -30,7 +30,7 @@ variable "security_group_ids" {
 }
 
 variable "core_security_group_name" {
-  description = "Name of the existing core Lambda security group (created by the lambda_security_groups choice)."
+  description = "Name of the existing core Lambda security group (created in stage L01_Network, module lambda_network)."
   type        = string
 }
 
@@ -60,7 +60,7 @@ variable "poll_sleep_seconds" {
 variable "log_retention_days" {
   description = "Retention of the function's CloudWatch log group."
   type        = number
-  default     = 14
+  default     = 30
 }
 
 variable "warmup_schedule_expression" {

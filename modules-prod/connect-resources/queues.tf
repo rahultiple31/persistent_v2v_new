@@ -1,7 +1,10 @@
 # Outbound whisper flow passed in by ID. The postcondition stops the queues
 # from being created or updated if "Default outbound" is wired in from the
-# root module.
+# root module. With no flow ID (prod-us: decision D7, deployed after the
+# queues) the lookup is skipped and the queues get no outbound whisper flow.
 data "aws_connect_contact_flow" "outbound_whisper" {
+  count = var.outbound_flow_id != null ? 1 : 0
+
   instance_id     = local.instance_id
   contact_flow_id = var.outbound_flow_id
 
@@ -14,16 +17,21 @@ data "aws_connect_contact_flow" "outbound_whisper" {
 }
 
 locals {
-  outbound_flow_id = data.aws_connect_contact_flow.outbound_whisper.contact_flow_id
+  outbound_flow_id = try(data.aws_connect_contact_flow.outbound_whisper[0].contact_flow_id, null)
 
-  # Quick connects attached to US-MAIN in the source instance: the three user
-  # quick connects plus the connect-queue help-desk quick connects.
-  us_main_quick_connect_ids = concat(
-    [
-      aws_connect_quick_connect.mahendra_kumar.quick_connect_id,
-      aws_connect_quick_connect.smita_kulkarni.quick_connect_id,
-      aws_connect_quick_connect.govind_khandelwal.quick_connect_id,
-    ],
+  # Outbound caller ID and outbound whisper flow go on the OUT queues only
+  # (US-OUT, LATAM-OUT: the default outbound queues of the agent routing
+  # profiles). The main and VM queues get no outbound config. The block is
+  # written only when there is something to set.
+  outbound_caller_configs = var.outbound_caller_id_number_id == null && local.outbound_flow_id == null ? [] : [{
+    outbound_caller_id_number_id = var.outbound_caller_id_number_id
+    outbound_flow_id             = local.outbound_flow_id
+  }]
+
+  # Quick connects attached to the US and LATAM main queues: the phone quick
+  # connects (decision D6, quick_connects.tf) plus any help-desk quick connects.
+  main_queue_quick_connect_ids = concat(
+    local.phone_quick_connect_ids,
     var.help_desk_quick_connect_ids,
   )
 }
@@ -35,15 +43,7 @@ resource "aws_connect_queue" "latam_main" {
   hours_of_operation_id = aws_connect_hours_of_operation.v2v.hours_of_operation_id
   status                = "ENABLED"
 
-  # Only the help-desk quick connects. The user quick connects (Mahendra,
-  # Smita, Govind) would create a dependency cycle if those users were on a
-  # routing profile that routes this queue (LATAM agent).
-  quick_connect_ids = var.help_desk_quick_connect_ids
-
-  outbound_caller_config {
-    outbound_caller_id_number_id = var.outbound_caller_id_number_id
-    outbound_flow_id             = local.outbound_flow_id
-  }
+  quick_connect_ids = local.main_queue_quick_connect_ids
 
   tags = merge(var.tags, { Name = local.latam_main_queue_name })
 }
@@ -55,9 +55,12 @@ resource "aws_connect_queue" "latam_out" {
   hours_of_operation_id = aws_connect_hours_of_operation.v2v.hours_of_operation_id
   status                = "ENABLED"
 
-  outbound_caller_config {
-    outbound_caller_id_number_id = var.outbound_caller_id_number_id
-    outbound_flow_id             = local.outbound_flow_id
+  dynamic "outbound_caller_config" {
+    for_each = local.outbound_caller_configs
+    content {
+      outbound_caller_id_number_id = outbound_caller_config.value.outbound_caller_id_number_id
+      outbound_flow_id             = outbound_caller_config.value.outbound_flow_id
+    }
   }
 
   tags = merge(var.tags, { Name = local.latam_out_queue_name })
@@ -69,12 +72,7 @@ resource "aws_connect_queue" "us_main" {
   description           = local.us_main_queue_name
   hours_of_operation_id = aws_connect_hours_of_operation.v2v.hours_of_operation_id
   status                = "ENABLED"
-  quick_connect_ids     = local.us_main_quick_connect_ids
-
-  outbound_caller_config {
-    outbound_caller_id_number_id = var.outbound_caller_id_number_id
-    outbound_flow_id             = local.outbound_flow_id
-  }
+  quick_connect_ids     = local.main_queue_quick_connect_ids
 
   tags = merge(var.tags, { Name = local.us_main_queue_name })
 }
@@ -86,9 +84,12 @@ resource "aws_connect_queue" "us_out" {
   hours_of_operation_id = aws_connect_hours_of_operation.v2v.hours_of_operation_id
   status                = "ENABLED"
 
-  outbound_caller_config {
-    outbound_caller_id_number_id = var.outbound_caller_id_number_id
-    outbound_flow_id             = local.outbound_flow_id
+  dynamic "outbound_caller_config" {
+    for_each = local.outbound_caller_configs
+    content {
+      outbound_caller_id_number_id = outbound_caller_config.value.outbound_caller_id_number_id
+      outbound_flow_id             = outbound_caller_config.value.outbound_flow_id
+    }
   }
 
   tags = merge(var.tags, { Name = local.us_out_queue_name })
@@ -100,11 +101,6 @@ resource "aws_connect_queue" "us_vm" {
   description           = local.us_vm_queue_name
   hours_of_operation_id = aws_connect_hours_of_operation.v2v.hours_of_operation_id
   status                = "ENABLED"
-
-  outbound_caller_config {
-    outbound_caller_id_number_id = var.outbound_caller_id_number_id
-    outbound_flow_id             = local.outbound_flow_id
-  }
 
   tags = merge(var.tags, { Name = local.us_vm_queue_name })
 }

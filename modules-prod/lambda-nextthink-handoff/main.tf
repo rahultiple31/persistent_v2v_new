@@ -45,6 +45,15 @@ variable "secret_kms_key_arn" {
   default     = null
 }
 
+variable "lambda_vpc" {
+  description = "Private production subnets and security groups for the Nexthink Lambda. Null = not in a VPC."
+  type = object({
+    subnet_ids         = list(string)
+    security_group_ids = list(string)
+  })
+  default = null
+}
+
 locals {
   function_name = "BTSGSD-PROD-US-Nextthink_Handoff"
   secret_name   = var.secret_name
@@ -53,9 +62,11 @@ locals {
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
-# Read secret metadata only; credential values remain outside Terraform state.
-data "aws_secretsmanager_secret" "credentials" {
-  name = local.secret_name
+# Secret ARN built from its name, not looked up, so planning and applying do
+# not need the secret to exist yet (Cloud Engineering creates it). "-??????"
+# matches the random suffix Secrets Manager adds to every secret ARN.
+locals {
+  secret_arn = "arn:aws:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${local.secret_name}-??????"
 }
 
 # Check capacity only when reserving executions.
@@ -82,19 +93,30 @@ data "archive_file" "handoff" {
 
 resource "aws_cloudwatch_log_group" "handoff" {
   name              = "/aws/lambda/${local.function_name}"
-  retention_in_days = 90
+  retention_in_days = 30
   tags              = var.common_tags
 }
 
-data "aws_iam_role" "execution" {
+# Execution role, created in prod (it no longer exists there to be looked up).
+# Trust policy as in the prod/dev modules that create their own Lambda roles;
+# its permissions are the policies this module attaches below.
+resource "aws_iam_role" "execution" {
   name = var.execution_role_name
-}
+  tags = var.common_tags
 
-# Preserve any previously managed role when switching to the existing role.
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
 
 resource "aws_iam_role_policy" "execution" {
   name = "BTSGSD-PROD-US-nextthink-handoff-access"
-  role = data.aws_iam_role.execution.name
+  role = aws_iam_role.execution.name
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -108,7 +130,7 @@ resource "aws_iam_role_policy" "execution" {
         {
           Effect   = "Allow"
           Action   = ["secretsmanager:GetSecretValue"]
-          Resource = data.aws_secretsmanager_secret.credentials.arn
+          Resource = local.secret_arn
         }
       ],
       var.secret_kms_key_arn == null ? [] : [
@@ -116,10 +138,14 @@ resource "aws_iam_role_policy" "execution" {
           Effect   = "Allow"
           Action   = ["kms:Decrypt"]
           Resource = var.secret_kms_key_arn
+          # The secret ARN contains a "-??????" wildcard, so it is matched
+          # with StringLike; the service check stays an exact match.
           Condition = {
             StringEquals = {
-              "kms:ViaService"                  = "secretsmanager.${data.aws_region.current.region}.amazonaws.com"
-              "kms:EncryptionContext:SecretARN" = data.aws_secretsmanager_secret.credentials.arn
+              "kms:ViaService" = "secretsmanager.${data.aws_region.current.region}.amazonaws.com"
+            }
+            StringLike = {
+              "kms:EncryptionContext:SecretARN" = local.secret_arn
             }
           }
         }
@@ -128,24 +154,34 @@ resource "aws_iam_role_policy" "execution" {
   })
 }
 
-# The existing role must trust lambda.amazonaws.com.
+# The function runs in the VPC (lambda_vpc), so its role needs the network
+# interface permissions of the AWS managed VPC access policy (as SNOW).
+resource "aws_iam_role_policy_attachment" "lambda_vpc_access" {
+  count      = var.lambda_vpc == null ? 0 : 1
+  role       = aws_iam_role.execution.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+}
+
 # Allow time for policy propagation before creating the Lambda.
 resource "time_sleep" "execution_role_propagation" {
   create_duration = "60s"
 
   triggers = {
-    role_unique_id     = data.aws_iam_role.execution.unique_id
-    trust_policy_hash  = sha256(data.aws_iam_role.execution.assume_role_policy)
+    role_unique_id     = aws_iam_role.execution.unique_id
+    trust_policy_hash  = sha256(aws_iam_role.execution.assume_role_policy)
     access_policy_hash = sha256(aws_iam_role_policy.execution.policy)
   }
 
-  depends_on = [aws_iam_role_policy.execution]
+  depends_on = [
+    aws_iam_role_policy.execution,
+    aws_iam_role_policy_attachment.lambda_vpc_access,
+  ]
 }
 
 module "application_signals" {
   source         = "../lambda-application-signals"
   otel_layer_arn = var.otel_layer_arn
-  role_name      = data.aws_iam_role.execution.name
+  role_name      = aws_iam_role.execution.name
 }
 
 # Upload the local ZIP directly to Lambda; no S3 deployment bucket is used.
@@ -159,7 +195,7 @@ resource "aws_lambda_function" "handoff" {
   }
 
   function_name                  = local.function_name
-  role                           = data.aws_iam_role.execution.arn
+  role                           = aws_iam_role.execution.arn
   runtime                        = "python3.13"
   architectures                  = ["x86_64"]
   handler                        = "warmup_wrapper.handler"
@@ -174,6 +210,16 @@ resource "aws_lambda_function" "handoff" {
 
   ephemeral_storage {
     size = 512
+  }
+
+  dynamic "vpc_config" {
+    for_each = var.lambda_vpc == null ? [] : [var.lambda_vpc]
+
+    content {
+      subnet_ids                  = vpc_config.value.subnet_ids
+      security_group_ids          = vpc_config.value.security_group_ids
+      ipv6_allowed_for_dual_stack = false
+    }
   }
 
   logging_config {

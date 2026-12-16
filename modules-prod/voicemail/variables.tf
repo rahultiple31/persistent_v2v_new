@@ -59,6 +59,12 @@ variable "connect_recordings_bucket_name" {
   nullable    = false
 }
 
+variable "connect_recordings_kms_key_arn" {
+  description = "KMS key of the recordings bucket (kms:Decrypt for RecordingProcessor). Null = bucket not KMS-encrypted."
+  type        = string
+  default     = null
+}
+
 variable "associate_ctr_stream" {
   description = "Stream the instance's contact trace records to the new Kinesis stream. Connect allows one CTR stream; remove the existing association first."
   type        = bool
@@ -85,7 +91,7 @@ variable "otel_layer_arn" {
 variable "log_retention_days" {
   description = "CloudWatch log retention for the voicemail functions."
   type        = number
-  default     = 90
+  default     = 30
 }
 
 variable "recording_expiration_days" {

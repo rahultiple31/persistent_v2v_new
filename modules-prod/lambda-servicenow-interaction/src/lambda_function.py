@@ -14,8 +14,22 @@ import urllib.parse
 # greater-than, ampersand, curly braces and f-strings, so it survives
 # copy/paste through chat windows and editors without being altered.
 
+# Log level is read from the LOG_LEVEL environment variable.
+# Default and fallback (missing or invalid value) is INFO.
+VALID_LOG_LEVELS = ("CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG")
+LOG_LEVEL_RAW = os.environ.get("LOG_LEVEL", "INFO").strip().upper()
+if LOG_LEVEL_RAW in VALID_LOG_LEVELS:
+    LOG_LEVEL = LOG_LEVEL_RAW
+else:
+    LOG_LEVEL = "INFO"
+
 logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+logger.setLevel(LOG_LEVEL)
+
+if LOG_LEVEL_RAW not in VALID_LOG_LEVELS:
+    logger.warning(
+        "Invalid LOG_LEVEL value supplied; defaulting to INFO."
+    )
 
 SN_INSTANCE = os.environ.get(
     "SN_INSTANCE",
@@ -40,14 +54,12 @@ URL_PATH = "/cti.do"
 
 UPI_PATTERN = re.compile(r"^[A-Za-z0-9-]+$")
 UPI_MAX_LENGTH = 32
-
 SYS_ID_LENGTH = 32
 USER_ID_PATTERN = re.compile(r"^[A-Za-z0-9._@-]+$")
 USER_ID_MAX_LENGTH = 100
 PHONE_STRIP_PATTERN = re.compile(r"[\s().-]")
 PHONE_MIN_DIGITS = 3
 PHONE_MAX_DIGITS = 20
-
 CONTACT_ID_PART_LENGTHS = [8, 4, 4, 4, 12]
 
 
@@ -55,19 +67,15 @@ def keys_from_env(env_name, default):
     # Attribute names can be overridden without a code change by
     # setting a comma separated environment variable.
     raw = os.environ.get(env_name, "").strip()
-
     if not raw:
         return default
-
     names = tuple(
         name.strip()
         for name in raw.split(",")
         if name.strip()
     )
-
     if names:
         return names
-
     return default
 
 
@@ -145,8 +153,8 @@ PARAM_CALLER_USER_ID = "sysparm_caller_user_id"
 PARAM_CALLER_PHONE = "sysparm_caller_phone"
 
 # Limits for the COMPLETE ScreenPopURL (both must be satisfied):
-#   1. Maximum 3000 characters
-#   2. Maximum 8 KB (8192 bytes, UTF-8)
+#   Maximum 3000 characters
+#   Maximum 8 KB (8192 bytes, UTF-8)
 MAX_URL_CHARS = 3000
 MAX_URL_BYTES = 8 * 1024
 
@@ -154,7 +162,6 @@ MAX_URL_BYTES = 8 * 1024
 def build_lookup(mapping):
     if not isinstance(mapping, dict):
         return dict()
-
     return dict(
         (str(k).lower(), v)
         for k, v in mapping.items()
@@ -164,13 +171,10 @@ def build_lookup(mapping):
 def lookup(lower_map, *keys):
     for key in keys:
         value = lower_map.get(key.lower())
-
         if value is not None:
             text = str(value).strip()
-
             if text:
                 return text
-
     return ""
 
 
@@ -191,60 +195,48 @@ def extract_parameters(event):
         details = event.get("Details")
         if not isinstance(details, dict):
             details = dict()
-
         flow_parameters = details.get("Parameters")
         if isinstance(flow_parameters, dict):
             parameters = dict(flow_parameters)
         else:
             parameters = dict()
-
         contact_data = details.get("ContactData")
         if not isinstance(contact_data, dict):
             contact_data = dict()
-
         attributes = contact_data.get("Attributes")
         if not isinstance(attributes, dict):
             attributes = dict()
-
         attr_map = build_lookup(attributes)
-
         parameters["_contact_id"] = contact_data.get(
             "ContactId",
             ""
         )
-
         parameters["_attribute_upi"] = lookup(
             attr_map,
             *UPI_KEYS
         )
-
         parameters["_attribute_description"] = lookup(
             attr_map,
             *DESCRIPTION_KEYS
         )
-
         # Caller identity attributes (used only to enrich the URL).
         parameters["_attribute_phone_sys_id"] = lookup(
             attr_map,
             *PHONE_SYS_ID_KEYS
         )
-
         parameters["_attribute_upi_sys_id"] = lookup(
             attr_map,
             *UPI_SYS_ID_KEYS
         )
-
         parameters["_attribute_user_id"] = lookup(
             attr_map,
             *USER_ID_KEYS
         )
-
         parameters["_attribute_phone"] = lookup(
             attr_map,
             *PHONE_KEYS
         )
-
-        # ANI of the inbound call, when supplied by Amazon Connect.
+        # ANI of the inbound call, always supplied by Amazon Connect.
         endpoint = contact_data.get("CustomerEndpoint")
         if isinstance(endpoint, dict):
             parameters["_ani"] = str(
@@ -252,7 +244,6 @@ def extract_parameters(event):
             ).strip()
         else:
             parameters["_ani"] = ""
-
         return parameters, "contact_flow"
 
     return dict(event), "direct"
@@ -267,10 +258,8 @@ def is_valid_upi(upi):
 
 def is_valid_contact_id(contact_id):
     parts = contact_id.split("-")
-
     if [len(p) for p in parts] != CONTACT_ID_PART_LENGTHS:
         return False
-
     return all(
         ch in string.hexdigits
         for part in parts
@@ -288,7 +277,6 @@ def is_valid_sys_id(value):
 def is_valid_phone(value):
     # Optional single leading plus sign followed by ASCII digits only.
     digits = value[1:] if value.startswith("+") else value
-
     return (
         digits.isascii()
         and digits.isdigit()
@@ -300,10 +288,8 @@ def is_valid_phone(value):
 def first_value(parameters, keys, *extra_names):
     # Explicit flow parameters win over contact attributes.
     value = get_param(parameters, *keys)
-
     if value:
         return value
-
     return get_param(parameters, *extra_names)
 
 
@@ -316,7 +302,6 @@ def resolve_caller_identity(param_map):
     # that opens as Guest is better than no screen pop at all.
     extra = []
     source = "none"
-
     sys_id = ""
 
     candidates = (
@@ -327,16 +312,13 @@ def resolve_caller_identity(param_map):
             param_map, UPI_SYS_ID_KEYS, "_attribute_upi_sys_id"
         )),
     )
-
     for name, candidate in candidates:
         if not candidate:
             continue
-
         if is_valid_sys_id(candidate):
             sys_id = candidate.lower()
             source = name
             break
-
         logger.warning(
             "Ignoring invalid caller sys_id from %s.",
             name
@@ -348,7 +330,6 @@ def resolve_caller_identity(param_map):
     user_id = first_value(
         param_map, USER_ID_KEYS, "_attribute_user_id"
     )
-
     if user_id:
         if (
             operator.le(len(user_id), USER_ID_MAX_LENGTH)
@@ -363,10 +344,8 @@ def resolve_caller_identity(param_map):
     phone = first_value(
         param_map, PHONE_KEYS, "_attribute_phone", "_ani"
     )
-
     if phone:
         phone = PHONE_STRIP_PATTERN.sub("", phone)
-
         if is_valid_phone(phone):
             extra.append((PARAM_CALLER_PHONE, phone))
         else:
@@ -382,21 +361,17 @@ def compose_url(upi, correlation_id, description="", extra_params=()):
         ("sysparm_caller_id", upi),
         ("sysparm_correlation_id", correlation_id),
     ]
-
     # Identity parameters are placed BEFORE the description so they are
     # never lost when the description has to be shortened.
     params.extend(extra_params)
-
     if description:
         params.append(("sysparm_u_description", description))
-
     # quote_via=quote encodes spaces as %20 rather than +.
     query_string = urllib.parse.urlencode(
         params,
         quote_via=urllib.parse.quote,
         safe=""
     )
-
     return (
         URL_SCHEME
         + SN_INSTANCE
@@ -423,7 +398,6 @@ def build_screen_pop_url(
     # The COMPLETE URL (after encoding) must be within 3000 chars
     # and 8 KB. Only the summary is shortened when needed.
     url = compose_url(upi, correlation_id, description, extra_params)
-
     if url_within_limits(url):
         return url
 
@@ -434,17 +408,14 @@ def build_screen_pop_url(
     # multi-byte character is never split.
     low = 0
     high = original_len
-
     while operator.lt(low, high):
         mid = (low + high + 1) // 2
-
         candidate = compose_url(
             upi,
             correlation_id,
             description[:mid].rstrip(),
             extra_params
         )
-
         if url_within_limits(candidate):
             low = mid
         else:
@@ -469,7 +440,6 @@ def build_screen_pop_url(
         MAX_URL_BYTES,
         len(url)
     )
-
     return url
 
 
@@ -509,7 +479,6 @@ def lambda_handler(event, context):
         param_map,
         *CORRELATION_KEYS
     )
-
     if not correlation_id:
         correlation_id = lookup(
             param_map,
@@ -520,7 +489,6 @@ def lambda_handler(event, context):
         param_map,
         *UPI_KEYS
     )
-
     if not upi:
         upi = lookup(
             param_map,
@@ -531,7 +499,6 @@ def lambda_handler(event, context):
         param_map,
         *DESCRIPTION_KEYS
     )
-
     if not description:
         description = lookup(
             param_map,
@@ -564,7 +531,6 @@ def lambda_handler(event, context):
 
     extra_params = ()
     caller_source = "disabled"
-
     if SN_ENRICH_CALLER:
         extra_params, caller_source = resolve_caller_identity(
             parameters

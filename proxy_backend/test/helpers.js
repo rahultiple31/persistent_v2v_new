@@ -5,8 +5,8 @@ import { loadConfig } from "../src/config.js";
 import { createProxyServer } from "../src/server.js";
 
 export const ALLOWED_ORIGIN = "https://app.example.com";
-export const VALID_TOKEN = "valid.token.user1";
-export const OTHER_USER_TOKEN = "valid.token.user2";
+export const USER1_STUB = "valid.token.user1";
+export const USER2_STUB = "valid.token.user2";
 
 export function testConfig(overrides = {}) {
   return loadConfig({
@@ -21,8 +21,8 @@ export function testConfig(overrides = {}) {
 
 export const fakeVerifier = {
   async verify(token) {
-    if (token === VALID_TOKEN) return { userId: "user-1", expiresAt: Date.now() + 3_600_000 };
-    if (token === OTHER_USER_TOKEN) return { userId: "user-2", expiresAt: Date.now() + 3_600_000 };
+    if (token === USER1_STUB) return { userId: "user-1", expiresAt: Date.now() + 3_600_000 };
+    if (token === USER2_STUB) return { userId: "user-2", expiresAt: Date.now() + 3_600_000 };
     const err = new Error("Invalid token");
     err.name = "JwtInvalidSignatureError";
     throw err;
@@ -149,7 +149,7 @@ export function runClient(url, frames, { origin = ALLOWED_ORIGIN, onMessage, hea
   });
 }
 
-export const auth = (token = VALID_TOKEN) => JSON.stringify({ type: "auth", token });
+export const auth = (token = USER1_STUB) => JSON.stringify({ type: "auth", token });
 /** The prompt a Nova start message names unless a test gives its own (or `prompt: null` for none). */
 export const NOVA_PROMPT = Object.freeze({ source: "en", target: "es", mode: "speech" });
 export const start = (service, extra = {}) =>

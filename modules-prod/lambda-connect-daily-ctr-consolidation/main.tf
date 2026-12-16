@@ -17,7 +17,7 @@ data "archive_file" "lambda" {
 
 resource "aws_cloudwatch_log_group" "lambda" {
   name              = "/aws/lambda/${local.function_name}"
-  retention_in_days = 90
+  retention_in_days = 30
 }
 
 resource "aws_iam_role" "lambda" {
@@ -45,6 +45,19 @@ resource "aws_iam_role_policy" "lambda" {
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = "${aws_cloudwatch_log_group.lambda.arn}:*"
+      },
+      # The two log statements below are on the dev role.
+      {
+        Sid      = "CreateLogGroups"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogGroup"]
+        Resource = "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:*"
+      },
+      {
+        Sid      = "WriteApplicationSignalsLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:${data.aws_partition.current.partition}:logs:*:*:log-group:/aws/application-signals/data:*"
       },
       {
         Sid      = "ListSourceFiles"
@@ -183,10 +196,12 @@ resource "aws_scheduler_schedule" "consolidation" {
   target {
     arn      = aws_lambda_function.consolidation.arn
     role_arn = aws_iam_role.scheduler.arn
-    input = jsonencode({
+    # jsonencode escapes < and > (as \u003c, \u003e); Scheduler only replaces
+    # the literal <aws.scheduler.scheduled-time>, so undo the escaping.
+    input = replace(replace(jsonencode({
       scheduled_time = "<aws.scheduler.scheduled-time>"
       reportType     = "ALL"
-    })
+    }), "\\u003c", "<"), "\\u003e", ">")
   }
 
   depends_on = [aws_iam_role_policy.scheduler]

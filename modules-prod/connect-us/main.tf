@@ -19,6 +19,11 @@ resource "aws_connect_instance" "this" {
   instance_alias           = local.instance_name
   tags                     = local.tags
 
+  # Decision D5 (instance settings). With instance_settings_enabled = false
+  # every value is null, so the arguments stay unset exactly as before.
+  contact_lens_enabled      = var.instance_settings_enabled ? var.instance_settings.contact_lens_enabled : null
+  contact_flow_logs_enabled = var.instance_settings_enabled ? var.instance_settings.contact_flow_logs_enabled : null
+
   lifecycle {
     precondition {
       condition     = length(local.instance_name) <= 45

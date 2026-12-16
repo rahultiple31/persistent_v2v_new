@@ -22,6 +22,12 @@ variable "view_template" {
   }
 }
 
+variable "view_description" {
+  description = "Amazon Connect view description."
+  type        = string
+  default     = "Customer Details View"
+}
+
 variable "common_tags" {
   description = "Tags applied to the view."
   type        = map(string)

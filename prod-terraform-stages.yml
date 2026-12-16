@@ -1,3 +1,5 @@
+
+
 parameters:
   - name: targetEnvironment
     type: string
@@ -8,6 +10,17 @@ parameters:
   - name: expectedAwsAccountId
     type: string
     default: ''
+
+resources:
+  repositories:
+    - repository: Templates
+      type: git
+      name: Templates
+      ref: refs/heads/master
+
+variables:
+  - group: "AppSec-Utilities"
+  - group: "SNYK-CommercialUS"
 
 stages:
 
@@ -25,6 +38,11 @@ stages:
 
         steps:
           - checkout: self
+
+          - template: Snyk/pre-buildsecurity.yml@Templates
+            parameters:
+              snykServiceConnection: "SNYK-CommercialUS"
+              applicationId: "BA0017071"
 
           - task: TerraformInstaller@1
             displayName: Install Terraform
@@ -514,6 +532,11 @@ stages:
           - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
             displayName: Publish Plan
             artifact: $(planArtifactName)
+
+          - template: Snyk/post-buildsecurity.yml@Templates
+            parameters:
+              snykServiceConnection: "SNYK-CommercialUS"
+              applicationId: "BA0017071"
 
   - stage: apply
     displayName: Apply ${{ parameters.targetEnvironment }} ${{ parameters.targetModule }}

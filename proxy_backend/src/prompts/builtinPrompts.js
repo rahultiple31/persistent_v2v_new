@@ -67,27 +67,32 @@ const LANGUAGE_NAMES = {
   en: {
     en: "English", nl: "Dutch", fr: "French", de: "German", it: "Italian",
     pt: "Portuguese", es: "Spanish", ja: "Japanese", zh: "Mandarin Chinese",
+    hi: "Hindi",
   },
   es: {
     en: "inglés", nl: "neerlandés", fr: "francés", de: "alemán", it: "italiano",
     pt: "portugués", es: "español", ja: "japonés", zh: "chino mandarín",
+    hi: "hindi",
   },
   fr: {
     en: "anglais", nl: "néerlandais", fr: "français", de: "allemand", it: "italien",
     pt: "portugais", es: "espagnol", ja: "japonais", zh: "chinois mandarin",
+    hi: "hindi",
   },
   de: {
     en: "Englisch", nl: "Niederländisch", fr: "Französisch", de: "Deutsch",
     it: "Italienisch", pt: "Portugiesisch", es: "Spanisch", ja: "Japanisch",
-    zh: "Mandarin-Chinesisch",
+    zh: "Mandarin-Chinesisch", hi: "Hindi",
   },
   it: {
     en: "inglese", nl: "olandese", fr: "francese", de: "tedesco", it: "italiano",
     pt: "portoghese", es: "spagnolo", ja: "giapponese", zh: "cinese mandarino",
+    hi: "hindi",
   },
   pt: {
     en: "inglês", nl: "holandês", fr: "francês", de: "alemão", it: "italiano",
     pt: "português", es: "espanhol", ja: "japonês", zh: "chinês mandarim",
+    hi: "hindi",
   },
 };
 

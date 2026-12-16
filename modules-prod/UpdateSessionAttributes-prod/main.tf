@@ -43,7 +43,7 @@ data "archive_file" "code" {
 
 resource "aws_cloudwatch_log_group" "this" {
   name              = "/aws/lambda/${local.function_name}"
-  retention_in_days = 14
+  retention_in_days = 30
   tags              = var.common_tags
 }
 

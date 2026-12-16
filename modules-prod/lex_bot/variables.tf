@@ -15,8 +15,35 @@ variable "it_support_configuration" {
     assistant_arn        = string
     connect_instance_arn = string
     alias_name           = string
+    # Existing CloudWatch log group for the alias's text conversation logs
+    # (set by configure_it_support.py). Null leaves the alias without logs.
+    text_log_group_arn = optional(string)
+    # Speech recognition of every IT Support locale (console "Speech model" and
+    # "Advance speech recognition"), set by configure_it_support.py through the
+    # Lex API directly: the AWS CLI has no endOfTurnSettings. Null leaves the
+    # console settings as they are.
+    speech_recognition = optional(object({
+      # "Advanced" = console "Amazon Connect agentic voice".
+      speech_model_preference = string
+      # Console "End of turn threshold", 0.5 to 0.9.
+      end_of_turn_confidence_threshold = number
+      # Console "Timeout", 500 to 10000 milliseconds.
+      silence_timeout_ms = number
+    }))
   })
   default = null
+
+  validation {
+    condition = try(var.it_support_configuration.speech_recognition, null) == null ? true : (
+      contains(["Standard", "Neural", "Advanced"], var.it_support_configuration.speech_recognition.speech_model_preference) &&
+      var.it_support_configuration.speech_recognition.end_of_turn_confidence_threshold >= 0.5 &&
+      var.it_support_configuration.speech_recognition.end_of_turn_confidence_threshold <= 0.9 &&
+      var.it_support_configuration.speech_recognition.silence_timeout_ms >= 500 &&
+      var.it_support_configuration.speech_recognition.silence_timeout_ms <= 10000 &&
+      floor(var.it_support_configuration.speech_recognition.silence_timeout_ms) == var.it_support_configuration.speech_recognition.silence_timeout_ms
+    )
+    error_message = "speech_recognition: speech_model_preference Standard, Neural or Advanced; end_of_turn_confidence_threshold 0.5 to 0.9; silence_timeout_ms a whole number from 500 to 10000."
+  }
 
   validation {
     condition = var.it_support_configuration == null ? true : (
@@ -49,8 +76,14 @@ variable "it_support_configuration" {
   }
 }
 
+variable "alias_text_logs_enabled" {
+  description = "Text conversation logs on the alias, to alias_configuration.text_log_group_arn. Null keeps the default: on only when child_directed is false."
+  type        = bool
+  default     = null
+}
+
 variable "alias_configuration" {
-  description = "Optional alias, Lambda and Connect policy configuration. Text logging is disabled when child_directed is true."
+  description = "Optional alias, Lambda and Connect policy configuration. Text logging follows alias_text_logs_enabled (by default off when child_directed is true)."
   type = object({
     name                 = string
     lambda_function_arn  = string

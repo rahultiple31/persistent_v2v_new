@@ -1,5 +1,6 @@
 """
 ServiceNow_UserLookUp - production build v10.1 (contact-flow phone lookup).
+
 Verifies an Amazon Connect / AgentCore Gateway caller against ServiceNow
 sys_user: phone/ANI first (whole-number match), UPI (employee_number) as the
 fallback.
@@ -15,9 +16,11 @@ v10.1:
   * Gateway / bot responses are otherwise unchanged (full record + profile).
   * BUILD is logged at cold start and on every call, so CloudWatch shows which
     code version actually ran.
+
 Lambda entry point: warmup_wrapper.handler
 ORIGINAL_HANDLER: lambda_function.lambda_handler
 """
+
 import base64
 import http.client
 import json
@@ -32,7 +35,12 @@ from datetime import datetime, timezone
 import boto3
 
 logger = logging.getLogger()
-logger.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
+# Log level comes from the LOG_LEVEL environment variable (default INFO).
+# A missing, lower-case or invalid value never breaks the function.
+_log_level = os.environ.get("LOG_LEVEL", "INFO").strip().upper()
+if _log_level not in ("CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"):
+    _log_level = "INFO"
+logger.setLevel(_log_level)
 
 BUILD = "userlookup-v10.1"
 
@@ -48,22 +56,26 @@ SN_USER_TABLE = os.environ.get("SN_USER_TABLE", "sys_user")
 SN_SECRET_NAME = os.environ.get("SN_SECRET_NAME", "servicenow/prod")
 SN_SECRET_USERNAME_KEY = os.environ.get("SN_SECRET_USERNAME_KEY", "username")
 SN_SECRET_PASSWORD_KEY = os.environ.get("SN_SECRET_PASSWORD_KEY", "password")
+
 # Gateway / agent calls: Connect kills a Lambda at 8s: worst case 3s + 0.2s + 3s = 6.2s.
 REQUEST_TIMEOUT = float(os.environ.get("SN_REQUEST_TIMEOUT", "3"))
 MAX_RETRIES = int(os.environ.get("SN_MAX_RETRIES", "1"))
 RETRY_BACKOFF_BASE = float(os.environ.get("SN_RETRY_BACKOFF_BASE", "0.2"))
+
 # Contact-flow calls: the whole lookup must finish inside this budget (seconds).
 # Keep it at least 1 s below the flow block's InvocationTimeLimitSeconds (5).
 CF_DEADLINE_SECONDS = float(os.environ.get("CF_DEADLINE_SECONDS", "3.8"))
 CF_REQUEST_TIMEOUT = float(os.environ.get("CF_REQUEST_TIMEOUT", "1.8"))
+
 PHONE_CANDIDATE_LIMIT = int(os.environ.get("SN_PHONE_CANDIDATE_LIMIT", "50"))
 PHONE_MIN_DIGITS = int(os.environ.get("SN_PHONE_MIN_DIGITS", "7"))
 PHONE_LIKE_FALLBACK_DIGITS = int(os.environ.get("SN_PHONE_LIKE_FALLBACK_DIGITS", "8"))
 NEW_HIRE_WINDOW_DAYS = int(os.environ.get("USER_STATUS_NEW_HIRE_WINDOW_DAYS", "15"))
 AUTH_REQUIRED_FIELDS = [f.strip() for f in os.environ.get("AUTH_REQUIRED_FIELDS", "sys_id").split(",") if f.strip()]
-REQUIRE_ACTIVE_USER = _flag("REQUIRE_ACTIVE_USER")        # keep false: Active is decided by the HR journey
+REQUIRE_ACTIVE_USER = _flag("REQUIRE_ACTIVE_USER")  # keep false: Active is decided by the HR journey
 REJECT_LOCKED_OUT_USER = _flag("REJECT_LOCKED_OUT_USER")
-LOG_RAW_EVENT = _flag("LOG_RAW_EVENT")                    # off in prod - the event carries caller phone numbers
+LOG_RAW_EVENT = _flag("LOG_RAW_EVENT")  # off in prod - the event carries caller phone numbers
+
 SN_UPI_FIELD = os.environ.get("SN_UPI_FIELD", "employee_number")
 SN_USER_ID_FIELD = os.environ.get("SN_USER_ID_FIELD", "user_name")
 SN_FIELD_FORCE_FIELD = os.environ.get("SN_FIELD_FORCE_FIELD", "u_field_force")
@@ -73,7 +85,6 @@ SN_DATE_FORMATS = ("%Y-%m-%d", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S")
 UPI_RE = re.compile(r"^[A-Za-z0-9\-]{1,32}$")
 NON_DIGIT_RE = re.compile(r"\D")
 PHONE_TERM_RE = re.compile(r"\+?\d+")
-
 UPI_PARAM_KEYS = ("upi",)
 EMPTY_TOKENS = {"", "null", "none", "undefined", "n/a", "na", "nil", "unknown"}
 PHONE_PARAM_KEYS = ("caller_ani", "callerani", "caller_phone", "callerphone",
@@ -84,6 +95,7 @@ ACTION_ALIASES = {
     "lookup_caller": "get_user_profile", "lookup_user": "get_user_profile",
 }
 FLAT_RESPONSE_TYPES = ("contact_flow", "mcp_gateway", "bedrock_agent")
+
 # Fields blanked before the record leaves this Lambda (never returned).
 SENSITIVE_FIELDS = ("user_password",)
 
@@ -92,6 +104,7 @@ CF_PROFILE_KEYS = ("FirstName", "LastName", "UPI", "UserId", "Email",
                    "FieldForce", "Active", "UserStatus")
 CF_KEYS = ("PhoneLookupStatus", "Status", "AuthResult", "RegisteredCaller",
            "Error", "Message") + CF_PROFILE_KEYS
+
 # Errors that mean "no match" (normal) rather than "lookup failed".
 NO_MATCH_ERRORS = ("UserNotRegistered", "MissingIdentifier")
 
@@ -129,7 +142,7 @@ def _set_budget(invocation_type):
     if invocation_type == "contact_flow":
         _deadline = time.monotonic() + CF_DEADLINE_SECONDS
         _req_timeout = CF_REQUEST_TIMEOUT
-        _max_retries = 0          # the bot retries once itself if the flow returns Error
+        _max_retries = 0  # the bot retries once itself if the flow returns Error
     else:
         _deadline = None
         _req_timeout = REQUEST_TIMEOUT
@@ -164,7 +177,7 @@ def _close_conn():
             _conn.close()
         except Exception:
             pass
-    _conn = None
+        _conn = None
 
 
 def _request_timeout():
@@ -230,6 +243,8 @@ def _snow_get(query):
             headers["Authorization"] = _get_auth_header()
             continue
         if status >= 400:
+            logger.warning("ServiceNow HTTP %s body=%s", status,
+                           raw[:500].decode("utf-8", errors="replace"))
             raise SnowHTTPError(status)
         try:
             body = json.loads(raw) if raw else {}
@@ -251,7 +266,7 @@ def _query_users(sysparm_query, limit):
 
 # --- Helpers -------------------------------------------------------------------
 def get_param(params, *keys):
-    """First non-empty value for any of `keys`, matched case-insensitively."""
+    """First non-empty value for any of keys, matched case-insensitively."""
     if not params:
         return ""
     lower_map = {str(k).lower(): v for k, v in params.items()}
@@ -330,7 +345,11 @@ def _find_user_by_phone(raw_phone):
 
 def _find_user_by_upi(upi):
     candidates = _query_users(f"{SN_UPI_FIELD}={upi}", 1)
-    return candidates[0] if candidates else None
+    rec = candidates[0] if candidates else None
+    if rec is not None and _extract_value(rec.get(SN_UPI_FIELD)).lower() != upi.lower():
+        logger.warning("UPI query returned a non-matching record - treated as not found")
+        return None
+    return rec
 
 
 def lookup_user(params):
@@ -425,7 +444,7 @@ def _phone_lookup_status(resp):
     if resp.get("Error") in NO_MATCH_ERRORS:
         return "NotMatched"
     if resp.get("Status") == "Authenticated":
-        return "UPIMatched"        # matched by UPI, not by phone (bot path only)
+        return "UPIMatched"  # matched by UPI, not by phone (bot path only)
     return "Error"
 
 
@@ -435,7 +454,7 @@ def _contact_flow_response(resp):
     Matched only for an authenticated, phone-registered caller."""
     out = {k: str(resp.get(k, "") or "") for k in CF_KEYS}
     status = _phone_lookup_status(resp)
-    if status == "UPIMatched":     # the flow only ever sends a phone; treat anything else as Error
+    if status == "UPIMatched":  # the flow only ever sends a phone; treat anything else as Error
         status = "Error"
     out["PhoneLookupStatus"] = status
     if status != "Matched":
@@ -478,7 +497,7 @@ def _error_response(invocation_type, code, message, status_code=400):
     if invocation_type in FLAT_RESPONSE_TYPES:
         return {"Status": "Unauthenticated", "Error": code, "Message": message, "AuthResult": "Failure"}
     return {"statusCode": status_code, "body": {"status": "Unauthenticated", "message": message,
-            "error_code": code, "auth_result": "Failure"}}
+                                                "error_code": code, "auth_result": "Failure"}}
 
 
 def _not_authenticated_response(invocation_type, identifier_type, reason="User is not registered."):
@@ -486,14 +505,15 @@ def _not_authenticated_response(invocation_type, identifier_type, reason="User i
         return {"Status": "Unauthenticated", "Error": "UserNotRegistered", "Message": reason,
                 "AuthResult": "Failure"}
     return {"statusCode": 404, "body": {"status": "Unauthenticated", "error_code": "UserNotRegistered",
-            "identifier_type": identifier_type or "", "message": reason, "auth_result": "Failure"}}
+                                        "identifier_type": identifier_type or "", "message": reason,
+                                        "auth_result": "Failure"}}
 
 
 def _profile_error_response(invocation_type, code, message, status_code=400):
     if invocation_type in FLAT_RESPONSE_TYPES:
         return {"Status": "Failure", "Error": code, "Message": message, "AuthResult": "Failure"}
     return {"statusCode": status_code, "body": {"success": False, "message": message, "error_code": code,
-            "auth_result": "Failure"}}
+                                                "auth_result": "Failure"}}
 
 
 # --- Authorization ---------------------------------------------------------------
@@ -561,6 +581,7 @@ def handle_authorize(params, invocation_type):
             error["RegisteredCaller"] = "Yes" if registered_by_phone else "No"
         logger.info("Result: Unauthenticated (%s)", error.get("Error") or error.get("body", {}).get("error_code"))
         return error
+
     logger.info("Result: Authenticated via %s (sys_id=%s)", identifier_type, _extract_value(record.get("sys_id")))
     profile = _build_caller_profile(record, registered_by_phone)
     if invocation_type in FLAT_RESPONSE_TYPES:
@@ -570,8 +591,8 @@ def handle_authorize(params, invocation_type):
         response["AuthResult"] = "Success"
         return response
     return {"statusCode": 200, "body": {"status": "Authenticated", "registered_caller": registered_by_phone,
-            "sys_id": _extract_value(record.get("sys_id")), "profile": profile,
-            "record": _sanitised_record(record), "auth_result": "Success"}}
+                                        "sys_id": _extract_value(record.get("sys_id")), "profile": profile,
+                                        "record": _sanitised_record(record), "auth_result": "Success"}}
 
 
 def handle_get_user_profile(params, invocation_type):
@@ -595,7 +616,8 @@ def handle_get_user_profile(params, invocation_type):
         response["AuthResult"] = "Success"
         return response
     return {"statusCode": 200, "body": {"success": True, "registered_caller": registered_by_phone,
-            "result": [profile], "record": _sanitised_record(record), "auth_result": "Success"}}
+                                        "result": [profile], "record": _sanitised_record(record),
+                                        "auth_result": "Success"}}
 
 
 # --- Entry point -----------------------------------------------------------------
@@ -616,6 +638,7 @@ def lambda_handler(event, context):
             logger.info("Build=%s invocation=contact_flow PhoneLookupStatus=%s Error=%s",
                         BUILD, out["PhoneLookupStatus"], out["Error"] or "-")
             return out
+
         action = ACTION_ALIASES.get(get_param(params, "action", "operation", "intent").lower(), "authorize")
         if action == "get_user_profile":
             return handle_get_user_profile(params, invocation_type)
@@ -630,7 +653,6 @@ def lambda_handler(event, context):
 
 
 handler = lambda_handler
-
 logger.info("ServiceNow_UserLookUp build %s loaded", BUILD)
 
 # Fetch the ServiceNow credentials during init, so provisioned-concurrency

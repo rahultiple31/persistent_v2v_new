@@ -7,5 +7,5 @@ output "lambda_arn" {
 }
 
 output "iam_role_arn" {
-  value = data.aws_iam_role.lambda_role.arn
+  value = aws_iam_role.lambda_role.arn
 }

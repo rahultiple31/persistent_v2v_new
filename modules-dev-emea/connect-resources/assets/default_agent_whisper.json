@@ -1,0 +1,32 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "95dc2179-0f18-4646-8e15-15377c9cbb29",
+  "Metadata": {
+    "entryPointPosition": {
+      "x": 74.4,
+      "y": 20
+    },
+    "ActionMetadata": {
+      "95dc2179-0f18-4646-8e15-15377c9cbb29": {
+        "position": {
+          "x": 490.4,
+          "y": 140.8
+        }
+      }
+    },
+    "Annotations": [],
+    "name": "Default agent whisper",
+    "description": "Default whisper played to the agent.",
+    "type": "agentWhisper",
+    "status": "published",
+    "hash": {}
+  },
+  "Actions": [
+    {
+      "Parameters": {},
+      "Identifier": "95dc2179-0f18-4646-8e15-15377c9cbb29",
+      "Type": "EndFlowExecution",
+      "Transitions": {}
+    }
+  ]
+}

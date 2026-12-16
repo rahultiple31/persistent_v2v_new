@@ -19,11 +19,14 @@ function foldAccents(text) {
     .replace(/[̀-ͯ]/g, "");
 }
 
-/** Lower-case, accent-free words, punctuation removed. */
+/**
+ * Lower-case, accent-free words, punctuation removed. Marks (\p{M}) are kept: in Hindi the vowel signs
+ * are marks, and removing them turns "की", "के" and "का" all into "क". Latin accents are already gone.
+ */
 export function normalizeForCompare(text) {
   return foldAccents(text)
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

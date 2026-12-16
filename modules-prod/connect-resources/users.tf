@@ -18,4 +18,11 @@ resource "aws_connect_user" "this" {
   }
 
   tags = merge(var.tags, { Name = each.key })
+
+  lifecycle {
+    precondition {
+      condition     = local.user_routing_profile_ids[each.value.routing_profile] != null
+      error_message = "User ${each.key} uses routing profile ${each.value.routing_profile}, which is not created. Set create_latam_vm_routing_profiles = true (decision D3) or pick another profile."
+    }
+  }
 }

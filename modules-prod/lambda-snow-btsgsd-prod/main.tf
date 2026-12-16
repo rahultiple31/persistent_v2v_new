@@ -27,15 +27,26 @@ resource "aws_cloudwatch_log_group" "snow" {
   tags              = var.common_tags
 }
 
-data "aws_iam_role" "execution" {
+# Execution role, created in prod (it no longer exists there to be looked up).
+# Trust policy as in the prod/dev modules that create their own Lambda roles;
+# its permissions are the policies this module attaches below.
+resource "aws_iam_role" "execution" {
   name = var.execution_role_name
-}
+  tags = var.common_tags
 
-# Preserve any previously managed role when switching to the existing role.
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
 
 resource "aws_iam_role_policy" "logging" {
   name = "BTSGSD-PROD-US-snow-cloudwatch-logs"
-  role = data.aws_iam_role.execution.name
+  role = aws_iam_role.execution.name
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -47,10 +58,39 @@ resource "aws_iam_role_policy" "logging" {
   })
 }
 
+# The function runs in the VPC (lambda_vpc), so its role needs the network
+# interface permissions of the AWS managed VPC access policy.
+resource "aws_iam_role_policy_attachment" "lambda_vpc_access" {
+  count      = var.lambda_vpc == null ? 0 : 1
+  role       = aws_iam_role.execution.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+}
+
+# The function reads the ServiceNow credentials secret (SN_SECRET_NAME,
+# default servicenow/prod in lambda_function.py). The policy names the prod
+# secret's exact ARN (it was servicenow/prod-?????? before).
+locals {
+  sn_secret_arn = "arn:aws:secretsmanager:us-east-1:142737100710:secret:servicenow/prod-kWSj0p"
+}
+
+resource "aws_iam_role_policy" "secret" {
+  name = "BTSGSD-PROD-US-snow-secret-read"
+  role = aws_iam_role.execution.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = local.sn_secret_arn
+    }]
+  })
+}
+
 module "application_signals" {
   source         = "../lambda-application-signals"
   otel_layer_arn = var.otel_layer_arn
-  role_name      = data.aws_iam_role.execution.name
+  role_name      = aws_iam_role.execution.name
 }
 
 # Upload the local ZIP directly to Lambda; no S3 deployment bucket is used.
@@ -64,7 +104,7 @@ resource "aws_lambda_function" "snow" {
   }
 
   function_name                  = var.function_name
-  role                           = data.aws_iam_role.execution.arn
+  role                           = aws_iam_role.execution.arn
   runtime                        = "python3.13"
   architectures                  = ["x86_64"]
   handler                        = "warmup_wrapper.handler"
@@ -123,7 +163,11 @@ resource "aws_lambda_function" "snow" {
     }
   }
 
-  depends_on = [aws_iam_role_policy.logging]
+  depends_on = [
+    aws_iam_role_policy.logging,
+    aws_iam_role_policy.secret,
+    aws_iam_role_policy_attachment.lambda_vpc_access,
+  ]
 }
 
 resource "aws_lambda_runtime_management_config" "snow" {

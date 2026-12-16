@@ -57,7 +57,7 @@ variable "environment_variables" {
 
 variable "log_retention_days" {
   type    = number
-  default = 90
+  default = 30
 }
 
 variable "scheduler_name" {

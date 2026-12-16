@@ -1,10 +1,19 @@
 locals {
+  # Prod console export (2026-12-10). The Lambda and data table are
+  # placeholders filled below; the callback queues are placeholders that
+  # dependency_names maps to queue names. The prompt, flow module and Lex
+  # aliases keep the exported prod IDs and are re-resolved by name at plan time.
   export = file("${path.module}/assets/BTSGSD_Abbvie_CustomerQueueFlow.json")
-  # Connect instances and Lex bots of the source export; none may remain once
-  # the dependencies are resolved for the target instance.
+
+  target_instance_id = split("/", var.settings.instance_arn)[1]
+  target_account_id  = split(":", var.settings.instance_arn)[4]
+
+  # Connect instances and AWS accounts in the export other than the target's
+  # (for example a dev export); none may remain once the dependencies are
+  # resolved for the target instance.
   source_references = distinct(concat(
-    [for match in regexall("instance/([0-9a-f-]{36})", local.export) : match[0]],
-    [for match in regexall("bot-alias/([0-9A-Z]{10})/", local.export) : match[0]],
+    [for id in regexall("instance/([0-9a-f-]{36})", local.export)[*][0] : "instance/${id}" if id != local.target_instance_id],
+    [for id in regexall("arn:aws[a-z-]*:[a-z0-9-]+:[a-z0-9-]*:([0-9]{12}):", local.export)[*][0] : ":${id}:" if id != local.target_account_id],
   ))
 }
 
@@ -20,7 +29,7 @@ module "flow" {
         "__QUEUE_METRICS_LAMBDA_ARN__",
         var.settings.queue_metrics_lambda_arn
       ),
-      "0c2359aa-9062-43ec-9d0d-abc5861c2197",
+      "__SURVEY_DATA_TABLE_ID__",
       var.settings.survey_data_table_id
     )
     resolve_dependencies = true

@@ -25,8 +25,9 @@ variable "connect_instance_alias" {
 }
 
 variable "gateway_stack_name" {
-  description = "CloudFormation stack (module.agentcore_gateway) whose GatewayArn output identifies the AgentCore gateway."
+  description = "CloudFormation stack (module.agentcore_gateway) whose GatewayArn output identifies the AgentCore gateway. Null skips the gateway alarms (prod-us: decision D1 off)."
   type        = string
+  default     = null
 }
 
 variable "gateway_metric_dimensions" {
@@ -80,4 +81,10 @@ variable "tags" {
   description = "Tags for the topic and every alarm. Each alarm also gets its Priority tag."
   type        = map(string)
   default     = {}
+}
+
+variable "dashboard_name" {
+  description = "Name of the CloudWatch dashboard (assets/dashboard.json.tftpl, from the dev dashboard). Null creates no dashboard."
+  type        = string
+  default     = null
 }

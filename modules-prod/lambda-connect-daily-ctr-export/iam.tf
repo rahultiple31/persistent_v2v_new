@@ -22,40 +22,9 @@ resource "aws_iam_role_policy_attachment" "lambda_vpc_access" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
-resource "aws_iam_role_policy" "lambda_access" {
-  name = "BTSGSD-PROD-US-daily-ctr-export-lambda-access"
-  role = aws_iam_role.execution["lambda"].name
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "WriteCloudWatchLogs"
-        Effect   = "Allow"
-        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = "${aws_cloudwatch_log_group.daily_export.arn}:*"
-      },
-      {
-        Sid    = "ReadAmazonConnectContacts"
-        Effect = "Allow"
-        Action = [
-          "connect:SearchContacts",
-          "connect:DescribeContact",
-          "connect:GetContactAttributes",
-          "connect:DescribeUser",
-          "connect:DescribeQueue"
-        ]
-        Resource = "*"
-      },
-      {
-        Sid      = "WriteDailyCSVToS3"
-        Effect   = "Allow"
-        Action   = ["s3:PutObject", "s3:AbortMultipartUpload"]
-        Resource = "arn:aws:s3:::${var.s3_bucket_name}/${local.s3_prefix_by_area[var.deployment_area]}/*"
-      }
-    ]
-  })
-}
+# Same policies as the dev role. No inline access policy: logs come from
+# AWSLambdaVPCAccessExecutionRole, and Connect, S3 and the reporting KMS key
+# from BTSGSD-PROD-US-ctr-reporting-policy (module iam-ctr, stage L02b).
 
 resource "aws_iam_role_policy" "scheduler_invoke" {
   name = "BTSGSD-PROD-US-daily-ctr-export-scheduler-invoke"

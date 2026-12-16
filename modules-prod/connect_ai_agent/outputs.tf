@@ -12,7 +12,7 @@ output "deployment" {
     AgentVersionArn            = local.agent_version_arn
     PromptId                   = awscc_wisdom_ai_prompt.support.ai_prompt_id
     PromptVersion              = format("%d", awscc_wisdom_ai_prompt_version.support.version_number)
-    KnowledgeBaseAssociationId = awscc_wisdom_assistant_association.knowledge_base.assistant_association_id
+    KnowledgeBaseAssociationId = try(awscc_wisdom_assistant_association.knowledge_base[0].assistant_association_id, null)
     KnowledgeBaseId            = var.knowledge_base_id
   }
 }

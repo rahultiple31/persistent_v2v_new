@@ -22,6 +22,7 @@ variable "name_prefix" {
 variable "connect_queue_queue_id" {
   description = "Main queue ID supplied by the connect-queue module. Unused since the blended routing profile was removed; kept so the root wiring is unchanged."
   type        = string
+  default     = null
 }
 
 variable "tags" {
@@ -37,23 +38,20 @@ variable "tags" {
 # Queues
 # --------------------------------------------------------------------------
 variable "outbound_caller_id_number_id" {
-  description = "Connect resource UUID of the claimed phone number used as the queues' outbound caller ID."
+  description = "Connect resource UUID of the claimed phone number used as the queues' outbound caller ID. Null leaves the caller ID unset (prod-us TODO: the prod phone numbers are added later)."
   type        = string
+  default     = null
 
   validation {
-    condition     = can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.outbound_caller_id_number_id))
+    condition     = var.outbound_caller_id_number_id == null || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.outbound_caller_id_number_id))
     error_message = "outbound_caller_id_number_id must be the claimed Amazon Connect phone-number resource UUID, not the telephone number."
   }
 }
 
 variable "outbound_flow_id" {
-  description = "Outbound whisper flow used by the queues (module.connect.outbound_whisper_flow_id)."
+  description = "Outbound whisper flow used by the queues. Null leaves it unset (prod-us: OutboundWhisperFlow is decision D7 and is deployed after the queues)."
   type        = string
-
-  validation {
-    condition     = var.outbound_flow_id != null
-    error_message = "outbound_flow_id is required; provide the existing production outbound whisper flow ID."
-  }
+  default     = null
 }
 
 # --------------------------------------------------------------------------
@@ -276,40 +274,43 @@ variable "moh_30sec_prompt_s3_uri" {
 }
 
 # --------------------------------------------------------------------------
-# Quick connects (user type; the phone help-desk quick connects are managed
-# by the connect-queue module)
+# Quick connects (phone-number type, quick_connects.tf)
 # --------------------------------------------------------------------------
-variable "quick_connect_flow_id" {
-  description = "Agent transfer flow used by the user quick connects (module.connect.agent_transfer_flow_id)."
-  type        = string
+variable "create_quick_connects" {
+  description = "Decision D6: create the phone quick connects in phone_quick_connects."
+  type        = bool
+  default     = false
+}
+
+variable "phone_quick_connects" {
+  description = "Phone quick connects: display name => phone number in E.164 format (+<country><number>)."
+  type        = map(string)
+  default     = {}
 
   validation {
-    condition     = var.quick_connect_flow_id != null
-    error_message = "quick_connect_flow_id is required; provide the existing production agent transfer flow ID."
+    condition     = alltrue([for number in values(var.phone_quick_connects) : can(regex("^\\+[1-9][0-9]{6,14}$", number))])
+    error_message = "Each phone quick connect number must be E.164, for example +18003446776."
+  }
+
+  validation {
+    condition     = !var.create_quick_connects || length(var.phone_quick_connects) > 0
+    error_message = "phone_quick_connects must list at least one number when create_quick_connects is true."
   }
 }
 
 variable "help_desk_quick_connect_ids" {
   description = "Help-desk quick connects created by the connect-queue module, attached to the main queues (values(module.connect_queue.quick_connect_ids))."
   type        = list(string)
+  default     = []
 }
 
-variable "quick_connect_mahendra_username" {
-  description = "Connect username backing the 'Mahendra Kumar' quick connect."
-  type        = string
-  default     = "mahendra.kumar@abbvie.com"
-}
-
-variable "quick_connect_smita_username" {
-  description = "Connect username backing the 'Smita Kulkarni' quick connect."
-  type        = string
-  default     = "smita.kulkarni@abbvie.com"
-}
-
-variable "quick_connect_govind_username" {
-  description = "Connect username backing the 'Govind Khandelwal' quick connect."
-  type        = string
-  default     = "govind.khandelwal@abbvie.com"
+# --------------------------------------------------------------------------
+# Routing profiles
+# --------------------------------------------------------------------------
+variable "create_latam_vm_routing_profiles" {
+  description = "Decision D3: also create the LATAM-AGENT-RP and VM-AGENT-RP routing profiles. Only US-AGENT-RP is in the approved scope."
+  type        = bool
+  default     = false
 }
 
 # --------------------------------------------------------------------------

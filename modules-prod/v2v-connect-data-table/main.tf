@@ -116,6 +116,13 @@ locals {
       {
         for index, row in local.rows : "Record${local.record_ids[index]}" => {
           Type = "AWS::Connect::DataTableRecord"
+          # Chained so CloudFormation updates the records one at a time. In
+          # parallel, Connect fails them with "Concurrency conflict while
+          # updating Attribute" (apply run 5981886, 2026-12-10). The first
+          # record waits for the table, each other one for the record before it.
+          DependsOn = [
+            index == 0 ? var.logical_id : "Record${local.record_ids[index - 1]}"
+          ]
           Properties = {
             InstanceArn  = { Ref = "InstanceArn" }
             DataTableArn = { "Fn::GetAtt" = [var.logical_id, "Arn"] }
