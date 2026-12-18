@@ -1,0 +1,154 @@
+{
+  "toolName": "Escalate",
+  "toolType": "RETURN_TO_CONTROL",
+  "toolId": "Escalate",
+  "description": "Escalate to human agent when customer issue can not solve.",
+  "instruction": {
+    "instruction": "Use this tool to transfer the caller. It ends your part of the call.\nWHEN:\n- Spoken transfers: say the route's transfer line, then (for IE routes) interaction, then Escalate - all in the same turn.\n- Silent transfers - Field Force, HR (unverified, or verified with Active not true), ALL Veeva/Medcom (LATAM and non-LATAM), Lookup Error: say nothing (UPI path may say only \"Thanks [FirstName], you're all verified.\" if not yet said); the flow plays the line.\nINPUTS (all required; send every field, blank when not available):\n- reason: factual reason for the route reached (e.g. \"Network - Wi-Fi - caller chose live agent\"). Min 8 characters. No placeholders, credentials or \"|\".\n- LanguageDetected: BCP-47 locale of the language you are currently speaking (e.g. en-US, es-MX, pt-BR). Changes only after an explicit caller request; never from accent or foreign words.\n- CallSummary: MANDATORY, never blank. One factual English sentence of about 25 words: identity path, need, key answers, next step. If interaction was called, the same text as its description, unchanged.\n- VerificationStatus: \"Authenticated\" for a phone match, or a UPI match plus passed first-name check; otherwise \"Unauthenticated\".\n- VerifiedVia: \"Phone\", \"UPI\" or \"Unverified\".\n- CallerName: FirstName + \" \" + LastName from the held profile; blank if unverified. Never spoken.\n- UPI, UserId, UserStatus, Email: exactly as held; blank if unverified. Never send Active or FieldForce.\n- Intent: exact value from the prompt's Section 16 list for the route reached, e.g. \"Live Agent - Caller Request\", \"TECHSPOT -- Live Agent - Applications - Outlook\", \"TECHSPOT - Security - Phishing\", \"Live Agent - Outage - Wi-Fi\". Never an \"Out of Scope\", \"Unverified - Verification Failed\" or \"TECHSPOT Handoff\" label.\n- ScreenPopURL: the URL returned by interaction; otherwise \"\".\n- RoutingIntent: ONLY \"FieldForce\" (Intent \"Field Force - Direct Routing\"), \"HR\" (an HR Intent) or \"Veeva\"/\"Medcom\" (LATAM, matching \"... - LATAM Helpdesk\" Intent). Omit on every other transfer.",
+    "examples": []
+  },
+  "inputSchema": {
+    "description": "Escalate = transfer. Used for live-agent (Interaction) and silent flow-owned transfers per the Aria prompt. Non-silent transfers: speak the branch transfer line, call Interaction alone (when permitted) and wait; after its result call Escalate with no message and the returned ScreenPopURL. When Interaction is skipped, speak the line and Escalate in the same turn. Silent transfers (Field Force, verified HR, all Veeva/Medcom incl. unverified callers with blank or unknown Region, Lookup Error; unverified HR says only M004 first): no bot transfer speech; the flow plays the line. Never Escalate because a caller turn was overlapped, cut off or unclear before its 3 asks are used. Unverified Veeva/Medcom caller with blank or unknown Region: silent Escalate without Interaction.",
+    "additionalProperties": false,
+    "type": "object",
+    "properties": {
+      "reason": {
+        "type": "string",
+        "description": "Factual reason for the exact terminal branch reached. Never placeholder, test, TBD, N/A, unknown, or null; never include a password, PIN, security answer, OTP, MFA code, bank detail, or the vertical-bar character.",
+        "minLength": 8
+      },
+      "VerificationStatus": {
+        "type": "string",
+        "description": "Authenticated for a matched-phone profile, or after an Authenticated UPI lookup match (no name check). Otherwise Unauthenticated.",
+        "enum": [
+          "Authenticated",
+          "Unauthenticated"
+        ]
+      },
+      "CallSummary": {
+        "type": "string",
+        "description": "One factual English sentence of about 25 words: identity path, domain/sub-intent, key answers and next step. MANDATORY and never blank on every call, including silent transfers and emergency closes. When Interaction was made, reuse its description unchanged. Never the UPI value, credentials/codes or the vertical-bar character.",
+        "minLength": 20
+      },
+      "Email": {
+        "type": "string",
+        "description": "AbbVie email exactly as returned in the held verified profile. Empty when unverified or no email was returned."
+      },
+      "Intent": {
+        "description": "Exact case-sensitive Intent from the Aria prompt Intent list for the transfer branch reached. TechSpot live agent (blank email, caller chose agent at the TechSpot choice, not eligible, receipt clear No, Handoff failure, verified device-unavailable/not-working stated as the caller's issue, verified Microsoft Teams not working/cannot sign in stated as the caller's issue (exactly 'TECHSPOT -- Live Agent - Applications - Microsoft Teams'), and a verified caller's explicit live-agent request at any TechSpot point before Handoff success): 'TECHSPOT -- Live Agent - <Category> - <Subcategory>' (Category = Applications, Device Health, Other IT, External Access, VDI, Network, VPN, Hardware, Printing, Meeting Rooms). Security (live agent, not TechSpot): '<Lost Laptop|Phishing|Account Compromised|Unexpected MFA>' as 'Security - <type> -- Live Agent'. Pre-hire caller who, after M050, says the start date has passed, already started or already works, still cannot log in or asks about the reset again transfers with 'Password Reset - Pre Hire'. Retry exhaustion (silence/unclear after 3 asks) is never Escalate; it is Complete. A verified caller's explicit live-agent request outside TechSpot, incl. a reason given after the reason question (except protected routes: Field Force, HR, Veeva/Medcom, Security, Manufacturing/M&A), uses 'Live Agent - Caller Request'. Unverified Veeva/Medcom caller with blank or unknown Region: 'Veeva - Live Agent'/'Medcom - Live Agent'. Verified outage/multiple users affected: 'TECHSPOT -- Live Agent - <Category> - Outage' (Category of the affected service; Other IT if none fits); if the caller also explicitly asks for a live agent: 'Live Agent -- <Category> - Outage' (same Category). The Aria prompt never uses the 'Live Agent - Outage - <x>' pattern. Never an Out of Scope, Unverified - Verification Failed or TECHSPOT Handoff label.",
+        "anyOf": [
+          {
+            "enum": [
+              "Password Reset - Pre Hire",
+              "Password Reset - New Hire",
+              "Password Reset - Existing User",
+              "Password Reset - Manager Code",
+              "Password Reset - Vendor System",
+              "Password Reset - MFA/PingID",
+              "Password Reset - PingID Re-enable",
+              "HR - Payroll",
+              "HR - Benefits",
+              "HR - Verification",
+              "HR - Lifecycle",
+              "HR - LMS/ComplianceWire",
+              "HR - Equipment Return",
+              "HR - Unverified",
+              "Live Agent - Identity Sync",
+              "Live Agent - Mobility",
+              "Live Agent - Manufacturing",
+              "Live Agent - M&A",
+              "Live Agent - Caller Request",
+              "Record Conflict - Live Agent",
+              "Field Force - Direct Routing",
+              "Other - Case Status",
+              "Other - Duplicate",
+              "Other - Catalogue Request",
+              "Unverified - Manufacturing",
+              "Unverified - M&A",
+              "Unverified - Lookup Error",
+              "Veeva - LATAM Helpdesk",
+              "Medcom - LATAM Helpdesk",
+              "Veeva - Live Agent",
+              "Medcom - Live Agent"
+            ]
+          },
+          {
+            "pattern": "^TECHSPOT -- Live Agent - (Applications|Device Health|Other IT|External Access|VDI|Network|VPN|Hardware|Printing|Meeting Rooms) - (?!.* - )[^\\r\\n|]+$"
+          },
+          {
+            "pattern": "^Security - (Lost Laptop|Phishing|Account Compromised|Unexpected MFA) -- Live Agent$"
+          },
+          {
+            "pattern": "^Live Agent -- (Applications|Device Health|Other IT|External Access|VDI|Network|VPN|Hardware|Printing|Meeting Rooms) - Outage$"
+          },
+          {
+            "pattern": "^Live Agent - Outage - (?!.* - )[^\\r\\n|]+$"
+          }
+        ],
+        "type": "string",
+        "minLength": 3
+      },
+      "UserStatus": {
+        "type": "string",
+        "description": "UserStatus exactly as returned in the held verified profile, including blank or unrecognized values. Empty when unverified; never infer from dates or replace with a branch label."
+      },
+      "VerifiedVia": {
+        "type": "string",
+        "description": "Phone for a matched phone lookup; UPI only after an Authenticated UPI lookup match (no name check); otherwise Unverified.",
+        "enum": [
+          "Phone",
+          "UPI",
+          "Unverified"
+        ]
+      },
+      "UPI": {
+        "type": "string",
+        "description": "UPI exactly as returned in the held verified profile. Empty when unverified or no UPI was returned; never use a caller-only or invented value."
+      },
+      "RoutingIntent": {
+        "type": "string",
+        "description": "Only for silent transfers: FieldForce with 'Field Force - Direct Routing'; HR for verified inactive/blank HR or 'HR - Unverified'; Veeva or Medcom only with the matching LATAM Helpdesk Intent. Omit on every other transfer (incl. non-LATAM Veeva/Medcom and TechSpot).",
+        "enum": [
+          "FieldForce",
+          "HR",
+          "Veeva",
+          "Medcom"
+        ]
+      },
+      "LanguageDetected": {
+        "type": "string",
+        "description": "BCP-47 locale of the language currently being spoken (e.g. en-US, es-MX, pt-BR). Starts from initial_language_name and changes only after the caller explicitly asks for a supported language; never from accent, names, digits, foreign words or mixed speech.",
+        "minLength": 2
+      },
+      "UserId": {
+        "type": "string",
+        "description": "ServiceNow UserId exactly as returned in the held verified profile. Empty when unverified."
+      },
+      "ScreenPopURL": {
+        "type": "string",
+        "description": "URL returned by the immediately preceding successful Interaction. Otherwise empty, including HR, Field Force, LATAM Veeva/Medcom, unverified transfers, Lookup Error, and skipped/failed Interaction."
+      },
+      "CallerName": {
+        "type": "string",
+        "description": "Verified caller's FirstName plus LastName from the held profile, for agent context only and never spoken. Empty when unverified."
+      }
+    },
+    "required": [
+      "reason",
+      "LanguageDetected",
+      "CallSummary",
+      "VerificationStatus",
+      "VerifiedVia",
+      "CallerName",
+      "UPI",
+      "UserId",
+      "UserStatus",
+      "Email",
+      "Intent",
+      "ScreenPopURL"
+    ]
+  },
+  "userInteractionConfiguration": {
+    "isUserConfirmationRequired": false
+  }
+}

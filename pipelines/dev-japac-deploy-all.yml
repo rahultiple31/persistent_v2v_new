@@ -1,0 +1,918 @@
+# dev-emea: deploy every layer of environments/dev-emea (child modules in
+# modules-dev-emea) in dependency order. Copied from prod-us-deploy-all.yml;
+# the run logic is unchanged.
+#
+# One stage per layer. In each stage:
+#   1. Plan    - one parallel job per module (each module has its own state file
+#                terraform-state/dev-emea/eu-central-1/<module>/terraform.tfstate).
+#                Each job first runs "terraform init -backend=false" and
+#                "terraform validate" (no AWS access needed), so code errors
+#                show up even when the plan's lookups fail. Then it signs in to
+#                AWS, runs init with the S3 backend, and plans.
+#                First-time (empty) state files are allowed.
+#   2. Check   - automatic "create-only" check (modules listed in the
+#                allowUpdateModules parameter, or every module with "all",
+#                may also update in place, to override drift): the job fails if the plan would
+#                update, replace or delete anything. Modules with no changes are
+#                skipped.
+#   3. Review  - ManualValidation: a person approves the layer.
+#   4. Apply   - one parallel job per changed module, applying the saved plan.
+# Layer N+1 starts only after layer N is applied, because its lookups need the
+# resources layer N creates.
+#
+# Dependency order. Modules never reference each other (each has its own
+# state); a module depends on another when it LOOKS UP by name something the
+# other creates, so the creator must be applied first. Modules in one stage
+# never look each other up. Order and reasons:
+#   (no stage) Connect instance      - the EXISTING instance in eu-central-1
+#                                      (connect_instance_arn in terraform.tfvars);
+#                                      nothing creates it, every module looks it
+#                                      up by ID. module connect_us_east_1 is off.
+#   L01  Lambda network              - Lambdas look up the security groups.
+#   L02a Foundation                  - DynamoDB, log groups, reporting S3/KMS,
+#                                      warm-up role, code signing. Recordings
+#                                      storage: the instance keeps its EXISTING
+#                                      bucket (existing_connect_storage); nothing
+#                                      is associated with the instance.
+#   L04a Q in Connect assistant      - SNOW, ServiceNow_Interaction,
+#                                      UpdateSessionAttributes and lex_bot look it up.
+#   L02c Lambdas                     - need L01, L02a, L04a.
+#   L02b CTR IAM policy              - attaches to the CTR Lambda roles (L02c).
+#   L04  SupportAgent                - needs L04a and the AI agent log group (L02a).
+#   L05b Queue metrics association   - needs the queue-metrics Lambda (L02c).
+#   L06  Lex bots, L06b IT Support   - need the Lex Lambdas (L02c), log groups
+#        bot association               (L02a) and the assistant (L04a); L06b
+#                                      finds the IT Support alias created in L06.
+#   L06c OutboundWhisperFlow         - looked up by the layer 7 OUT queues
+#                                      (queue_outbound_whisper_flow_name).
+#   L06d Phone numbers               - claims the UK number (NL: AWS Support
+#                                      case); layer 7 uses it as the OUT
+#                                      queues' caller ID.
+#   L07pre US agent routing profile  - targeted pass of connect_resources: the
+#                                      users look this profile up by name in the
+#                                      same module, so it must exist before L07.
+#   L07  Connect configuration       - queues, routing profiles, users, MOH prompt.
+#   L08  Data tables                 - the prompt table needs the reporting bucket.
+#   L08v Voicemail                   - needs the VM queue (L07), PROMPT-DATATABLE (L08).
+#   L09  Promotion voicemail         - off while voicemail_stack_owner = lambda_pr.
+#   L10a-c Gateway, MCP integration, - each needs the one before; L10c also the
+#        SupportAgent tool access      SupportAgent (L04).
+#   L11  Views                       - abbvie_views (L12a) looks them up.
+#   L12a Flows                       - CustomerQueueFlow resolves at plan time the
+#                                      MOH prompt and OUT queues (L07),
+#                                      PROMPT-DATATABLE (L08), the yesNo and
+#                                      customerQueueFlowBot aliases (L06) and the
+#                                      VMX3 flow module (L08v).
+#   L12b AgentToAgentTransferFlow    - looks up CustomerQueueFlow (L12a).
+#   L12c Main-IB-Flow                - looks up flows (L12a), queues (L07), data
+#                                      tables (L08), Lambdas, Lex alias, SupportAgent.
+#   L13  Monitoring                  - alarms on the Lambdas, flows, queues, gateway.
+# A module entry may set "target" to plan one resource of the module (and what
+# it depends on) instead of the whole module; it uses the module's state file.
+#
+# Prerequisites outside this pipeline (the plans fail until they exist):
+#   - the existing Connect instance (connect_instance_arn, eu-central-1, SAML
+#     identity management: the users have no passwords);
+#   - the VPC and subnets in terraform.tfvars, in eu-central-1;
+#   - (none for the caller ID: layer 6d claims the numbers, layer 7 uses the UK one);
+#   - (none for the hold music: CustomerQueueFlow plays the built-in
+#     CustomerQueue.wav; moh_30sec_prompt_s3_uri = null, no MOH_30SEC prompt);
+#   - AgentCore gateway second pass: after L10a, set agentcore_gateway_id_audience
+#     and support_agent_gateway_tools_enabled (updates layers 4 and 10a).
+#
+# Run modes:
+#   plan  - validate + plan + create-only check only; nothing is changed.
+#           Allowed from main, feature_dev, Feature_Amit_Prod_Staging_Migration
+#           and feauture-prod-v2.
+#           EVERY stage runs, even after failures: a failed validate or plan
+#           never stops later stages. Later layers' plans will fail on a first
+#           run (their lookups need earlier layers to exist); each stage's
+#           "Layer results" job lists validate/plan per module, and failed
+#           layers finish as "succeeded with issues".
+#   apply - validate, plan, check, approve, apply. Allowed from main ONLY.
+#           Strict: any failure stops the run.
+#   layersToRun (both modes): "all", or a list of stage names to run only
+#           those layers; the others run a no-op job in seconds.
+#
+# AWS access: Azure DevOps OIDC -> AssumeRoleWithWebIdentity (scripts/aws-oidc.sh),
+# with DurationSeconds = awsSessionDurationSeconds (default 3600). The role's
+# MaxSessionDuration must be at least that value.
+# TODO: set the secret pipeline variable AWS_DEV_OIDC_ROLE_ARN on this pipeline
+# (role in account 518902362956, as in dev-sso-pipelines.yml).
+# NOTE: if the role's trust policy pins the subject ("sub") to one pipeline
+# definition, this new pipeline is blocked until the trust policy allows it.
+# Azure DevOps subjects normally do not include the branch, so a plan from the
+# feature branch is not blocked by the branch itself.
+
+name: BTSGSD-Dev-EMEA-Deploy-All-$(Date:yyyyMMdd)$(Rev:.r)
+trigger: none
+pr: none
+
+parameters:
+  - name: runMode
+    displayName: Run mode (plan = nothing changes; apply = main branch only)
+    type: string
+    default: plan
+    values:
+      - plan
+      - apply
+
+  # Length of the AWS session each job gets from AssumeRoleWithWebIdentity
+  # (DurationSeconds, 900-43200). It must cover the longest job (Lex builds
+  # can take a while). The OIDC role's MaxSessionDuration must be at least
+  # this value, or AWS refuses the session ("DurationSeconds exceeds the
+  # MaxSessionDuration set for this role").
+  - name: awsSessionDurationSeconds
+    displayName: AWS session length in seconds (role MaxSessionDuration must allow it)
+    type: number
+    default: 3600
+
+  # Override for drift (for example a manual console change): modules listed
+  # here may also UPDATE existing resources in place, so the run puts them back
+  # to the code. Deletes and replacements are still blocked. Comma-separated
+  # module names as in the layers list (e.g. BTSGSD-DEV-EMEA-SNOW); "all" = every
+  # module; "none" = off. Each update is still shown as a warning and in the
+  # plan the approver reviews.
+  - name: allowUpdateModules
+    displayName: Modules allowed to update in place (comma-separated, all, or none)
+    type: string
+    default: none
+
+  # Run only some layers, e.g. "L10a_AI_Gateway,L10b_AI_Tools". Use the stage
+  # names from the layers list below; "all" = every layer. Layers that are not
+  # listed keep their place in the chain but run one agentless no-op job (a few
+  # seconds; no plan, no approval, no apply), so the listed layers still run in
+  # order and apply mode still stops at the first failure. The layers you skip
+  # must already be applied: later layers look up what they created.
+  - name: layersToRun
+    displayName: Layers to run (comma-separated stage names, e.g. L10a_AI_Gateway,L10b_AI_Tools, or all)
+    type: string
+    default: all
+
+  # Layer order: see "Dependency order" at the top. Every module call in
+  # environments/dev-emea is in exactly one stage, except connect_us_east_1
+  # (off: the existing instance is used) and support_agent_tools (data-only,
+  # planned with btsgsd_support_agent_tools_access).
+  # "job" is the module name made safe for Azure DevOps job names. Optional:
+  #   target - plan this address instead of module.<name> (same state file);
+  #   label  - display name for the jobs (default: name).
+  # Layer 2 is split because the Lambdas need the queueInfo table and
+  # reporting bucket (2a), and iam-ctr needs the CTR Lambda roles (2c); layers
+  # 6, 10 and 12 are split for the same reason.
+  # The Lambdas (environments/dev-emea/prod_lambda.tf) are created in 2c,
+  # except the six voicemail functions, whose module also creates Connect
+  # resources that need the VM queue (7) and PROMPT-DATATABLE (8): stage 8v.
+  - name: layers
+    displayName: Layers (do not edit when queuing a run)
+    type: object
+    default:
+      # No instance stage: every layer uses the existing Connect instance
+      # (connect_instance_arn), so none is created.
+      # Lambda network: core/endpoint/internet security groups, 5 interface
+      # endpoints, DynamoDB gateway endpoint. The Lambdas (2c, 8v) look up the
+      # security groups by name, so this runs before them.
+      - stage: L01_Network
+        title: 'Layer 1 - Lambda network: security groups and VPC endpoints'
+        after: Guard
+        modules:
+          - { name: lambda_network, job: lambda_network }
+      - stage: L02a_Foundation
+        title: 'Layer 2a - Foundation: DynamoDB, log groups, S3, warm-up scheduler role, code signing (D8 endpoint SG)'
+        after: L01_Network
+        modules:
+          - { name: dynamodb, job: dynamodb }
+          - { name: cloudwatch_log_group, job: cloudwatch_log_group }
+          - { name: s3_connect_reporting, job: s3_connect_reporting }
+          # While existing_connect_storage is set: associates no storage with
+          # the instance (it keeps amazon-connect-...); its buckets and KMS
+          # key from the first apply are kept unused.
+          - { name: connect_recordings_storage, job: connect_recordings_storage }
+          - { name: voicemail_storage, job: voicemail_storage }
+          - { name: lambda_endpoint_associations, job: lambda_endpoint_associations }
+          - { name: lambda_warmup_scheduler_role, job: lambda_warmup_scheduler_role }
+          # Signing profile BTSGSD_DEV_EMEA + code-signing config ("Warn", as in
+          # dev). As in dev, the pipeline does not sign the ZIPs.
+          - { name: lambda_code_signing, job: lambda_code_signing }
+      # 4a runs before the Lambdas: SNOW, ServiceNow_Interaction and
+      # UpdateSessionAttributes look up the Q in Connect assistant.
+      - stage: L04a_AI_Domain
+        title: 'Layer 4a - Q in Connect assistant (AI domain) and instance association (D11)'
+        after: L02a_Foundation
+        modules:
+          - { name: ai_domain, job: ai_domain }
+      - stage: L02c_Lambdas
+        title: 'Layer 2c - Lambdas: the 10 non-voicemail functions plus the views Lambda, their roles, logs and schedules'
+        after: L04a_AI_Domain
+        modules:
+          - { name: BTSGSD-DEV-EMEA-SNOW, job: BTSGSD_DEV_EMEA_SNOW }
+          - { name: silence_guard-prod, job: silence_guard_prod }
+          - { name: BTSGSD-DEV-EMEA-ServiceNow_Interaction, job: BTSGSD_DEV_EMEA_ServiceNow_Interaction }
+          - { name: lex_yesno, job: lex_yesno }
+          - { name: BTSGSD-DEV-EMEA-UpdateSessionAttributes, job: BTSGSD_DEV_EMEA_UpdateSessionAttributes }
+          - { name: conversion_of_queue_metrics, job: conversion_of_queue_metrics }
+          - { name: BTSGSD-DEV-EMEA-Nextthink_Handoff, job: BTSGSD_DEV_EMEA_Nextthink_Handoff }
+          - { name: lex_queueflow_callback, job: lex_queueflow_callback }
+          - { name: lambda-ctr-survey, job: lambda_ctr_survey }
+          - { name: lambda-connect-daily-ctr-export, job: lambda_connect_daily_ctr_export }
+          - { name: views_lambda, job: views_lambda }
+      - stage: L02b_Foundation_IAM
+        title: 'Layer 2b - Foundation: CTR reporting IAM policy'
+        after: L02c_Lambdas
+        modules:
+          - { name: iam-ctr, job: iam_ctr }
+      - stage: L04_AI_Agent
+        title: 'Layer 4 - AI agent SupportAgent and prompt (D2)'
+        after: L02b_Foundation_IAM
+        modules:
+          - { name: btsgsd_support_agent, job: btsgsd_support_agent }
+      - stage: L05b_After_Lambdas
+        title: 'Layer 5b - Queue metrics association (voicemail rules only if voicemail_stack_owner = promotion)'
+        after: L04_AI_Agent
+        modules:
+          - { name: voicemail_events, job: voicemail_events }
+          - { name: queue_metrics_connect, job: queue_metrics_connect }
+      - stage: L06_Lex
+        title: 'Layer 6 - Lex bots yesNo, customerQueueFlowBot, IT-Support_Agent'
+        after: L05b_After_Lambdas
+        modules:
+          - { name: lex_yesno_bot, job: lex_yesno_bot }
+          - { name: lex_customer_queue_flow_bot, job: lex_customer_queue_flow_bot }
+          - { name: lex_bot, job: lex_bot }
+      - stage: L06b_Lex_Connect
+        title: 'Layer 6b - Add the IT Support bot to the instance'
+        after: L06_Lex
+        modules:
+          - { name: lex_it_support_connect, job: lex_it_support_connect }
+      # Moved here from 12a: layer 7 looks up OutboundWhisperFlow by name
+      # (queue_outbound_whisper_flow_name) for the OUT queues. The flow itself
+      # needs only the instance.
+      - stage: L06c_Outbound_Whisper_Flow
+        title: 'Layer 6c - OutboundWhisperFlow (needed by the layer 7 queues)'
+        after: L06b_Lex_Connect
+        modules:
+          - { name: outbound_whisper_flow, job: outbound_whisper_flow }
+      # Claims the UK number in the instance (connect_phone_numbers; no NL
+      # numbers can be claimed, they come through an AWS Support case). Layer 7
+      # uses it as the OUT queues' outbound caller ID and finds it by its
+      # description at plan time.
+      - stage: L06d_Phone_Numbers
+        title: 'Layer 6d - Claim the UK phone number'
+        after: L06c_Outbound_Whisper_Flow
+        modules:
+          - { name: connect_phone_numbers, job: connect_phone_numbers }
+      # connect_resources looks up its own US agent routing profile by name
+      # (us_agent_lookup, for the users), so a full plan fails until the
+      # profile exists. This first pass creates only the profile and what it
+      # needs (US MAIN/OUT/VM queues, V2V hours, phone quick connect); layer 7
+      # then plans the whole module. Same state file as layer 7.
+      - stage: L07pre_Agent_Routing_Profile
+        title: 'Layer 7 (pre) - US agent routing profile and its queues'
+        after: L06d_Phone_Numbers
+        modules:
+          - name: connect_resources
+            job: connect_resources_routing_profile
+            target: module.connect_resources.awscc_connect_routing_profile.us_agent
+            label: connect_resources (US agent routing profile)
+      - stage: L07_Connect_Config
+        title: 'Layer 7 - Queues, routing profile, statuses, security profiles (D3, D4, D6)'
+        after: L07pre_Agent_Routing_Profile
+        modules:
+          - { name: connect_resources, job: connect_resources }
+      - stage: L08_Data_Tables
+        title: 'Layer 8 - Data tables'
+        after: L07_Connect_Config
+        modules:
+          - { name: prompt_data_table, job: prompt_data_table }
+          - { name: bts_gsd_customer_number_data_table, job: bts_gsd_customer_number_data_table }
+          - { name: prod_connect_data_tables, job: prod_connect_data_tables }
+      - stage: L08v_Voicemail
+        title: 'Layer 8v - Voicemail: 6 Lambdas, buckets, Kinesis, rules, VMX3 flows and Task View'
+        after: L08_Data_Tables
+        modules:
+          - { name: voicemail, job: voicemail }
+      - stage: L09_Voicemail
+        title: 'Layer 9 - Promotion voicemail modules (off while voicemail_stack_owner = lambda_pr)'
+        after: L08v_Voicemail
+        modules:
+          - { name: voicemail_connect, job: voicemail_connect }
+      - stage: L10a_AI_Gateway
+        title: 'Layer 10a - AgentCore gateway and targets (D1)'
+        after: L09_Voicemail
+        modules:
+          - { name: agentcore_gateway, job: agentcore_gateway }
+      - stage: L10b_AI_Tools
+        title: 'Layer 10b - Connect MCP integration (D1)'
+        after: L10a_AI_Gateway
+        modules:
+          - { name: connect_Integrations, job: connect_Integrations }
+      # Own stage: the Admin MCP grant needs the gateway registered with Connect
+      # (10b) first; in one stage the two applied in parallel.
+      - stage: L10c_AI_Tool_Access
+        title: 'Layer 10c - SupportAgent MCP tool access (D1)'
+        after: L10b_AI_Tools
+        modules:
+          - { name: btsgsd_support_agent_tools_access, job: btsgsd_support_agent_tools_access }
+      - stage: L11_Views
+        title: 'Layer 11 - Views Customer Details, Customer Information'
+        after: L10c_AI_Tool_Access
+        modules:
+          - { name: connect_views, job: connect_views }
+          - { name: customer_information_view, job: customer_information_view }
+      - stage: L12a_Flows
+        title: 'Layer 12a - Views, SurveyFlow, CustomerQueueFlow (D7; OutboundWhisperFlow is in 6c)'
+        after: L11_Views
+        modules:
+          - { name: abbvie_views, job: abbvie_views }
+          - { name: aiagent_survey_flow, job: aiagent_survey_flow }
+          - { name: customer_queue_flow, job: customer_queue_flow }
+      - stage: L12b_Flows
+        title: 'Layer 12b - AgentToAgentTransferFlow'
+        after: L12a_Flows
+        modules:
+          - { name: agent_to_agent_transfer_flow, job: agent_to_agent_transfer_flow }
+      - stage: L12c_Main_IB_Flow
+        title: 'Layer 12c - Main-IB-Flow (last flow; needs D2)'
+        after: L12b_Flows
+        modules:
+          - { name: btsgsd-Main-IB-Flow, job: btsgsd_Main_IB_Flow }
+      - stage: L13_Monitoring
+        title: 'Layer 13 - CloudWatch alarms'
+        after: L12c_Main_IB_Flow
+        modules:
+          - { name: monitoring, job: monitoring }
+
+variables:
+  - name: terraformVersion
+    value: '1.10.5'
+  # Region of the state bucket and of the AWS CLI sign-in only. The resources
+  # are deployed to aws_region in terraform.tfvars (eu-central-1, the region of
+  # the existing Connect instance); every helper script passes its own region.
+  - name: awsRegion
+    value: 'us-east-1'
+  - name: expectedAccountId
+    value: '518902362956'
+  - name: backendBucket
+    value: 'bts-cloud-terraform-tfstate'
+  # State key per module: <backendKeyPrefix>/<module>/terraform.tfstate.
+  - name: backendKeyPrefix
+    value: 'terraform-state/dev-emea/eu-central-1'
+  - name: terraformRoot
+    value: 'environments/dev-emea'
+  # AssumeRoleWithWebIdentity DurationSeconds (scripts/aws-oidc.sh). Set at
+  # queue time with the awsSessionDurationSeconds parameter (default 3600).
+  - name: awsSessionDurationSeconds
+    value: ${{ parameters.awsSessionDurationSeconds }}
+
+stages:
+  # ---------------------------------------------------------------------------
+  # Guard: which branch may do what.
+  # ---------------------------------------------------------------------------
+  - stage: Guard
+    displayName: Check branch and run mode
+    jobs:
+      - job: CheckBranch
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: none
+          - bash: |
+              set -euo pipefail
+              branch='$(Build.SourceBranch)'
+              mode='${{ parameters.runMode }}'
+              case "$branch" in
+                refs/heads/main)
+                  echo "Branch main: $mode allowed." ;;
+                refs/heads/feature_dev|refs/heads/Feature_Amit_Prod_Staging_Migration|refs/heads/feauture-prod-v2)
+                  if [[ "$mode" != plan ]]; then
+                    echo "##vso[task.logissue type=error]Apply runs only from main. From $branch you can run plan only." >&2
+                    exit 1
+                  fi
+                  echo "Branch $branch: plan only." ;;
+                *)
+                  echo "##vso[task.logissue type=error]Runs are allowed from main (plan/apply), and from feature_dev, Feature_Amit_Prod_Staging_Migration or feauture-prod-v2 (plan) only, not $branch." >&2
+                  exit 1 ;;
+              esac
+            displayName: Allow plan from main or the feature branches; apply from main only
+
+          # Fail early on a mistyped layersToRun entry (otherwise that layer
+          # would silently be skipped).
+          - bash: |
+              set -euo pipefail
+              requested="${LAYERS_TO_RUN// /}"
+              mapfile -t known < <(env | sed -n 's/^KNOWN_LAYER_[^=]*=//p' | sort)
+              if [[ "${requested,,}" == all ]]; then
+                echo "layersToRun: all layers."
+                exit 0
+              fi
+              IFS=',' read -r -a wanted <<<"$requested"
+              bad=()
+              for entry in "${wanted[@]}"; do
+                [[ -z "$entry" ]] && continue
+                match=false
+                for stage in "${known[@]}"; do
+                  [[ "${entry,,}" == "${stage,,}" ]] && match=true
+                done
+                [[ "$match" == true ]] || bad+=("$entry")
+              done
+              if [[ ${#bad[@]} -gt 0 || -z "${requested//,/}" ]]; then
+                echo "##vso[task.logissue type=error]layersToRun has unknown layer name(s): ${bad[*]:-<empty>}. Use all, or a comma-separated list of: $(IFS=,; echo "${known[*]}")" >&2
+                exit 1
+              fi
+              echo "layersToRun: only $requested. Every other layer runs a no-op job."
+              echo "##vso[task.logissue type=warning]Only these layers run: $requested. The skipped layers must already be applied."
+            displayName: Check the layersToRun names
+            env:
+              LAYERS_TO_RUN: ${{ parameters.layersToRun }}
+              ${{ each layer in parameters.layers }}:
+                ${{ format('KNOWN_LAYER_{0}', layer.stage) }}: ${{ layer.stage }}
+
+  # ---------------------------------------------------------------------------
+  # One stage per layer.
+  # ---------------------------------------------------------------------------
+  - ${{ each layer in parameters.layers }}:
+      - stage: ${{ layer.stage }}
+        # Selected = layersToRun is "all", or lists this stage name (comma list;
+        # contains() ignores case; the commas stop L10a matching L10a_x).
+        ${{ if or(eq(replace(parameters.layersToRun, ' ', ''), 'all'), contains(format(',{0},', replace(parameters.layersToRun, ' ', '')), format(',{0},', layer.stage))) }}:
+          displayName: ${{ layer.title }}
+        ${{ else }}:
+          displayName: ${{ format('{0} (skipped - not in layersToRun)', layer.title) }}
+        dependsOn:
+          - Guard
+          - ${{ if ne(layer.after, 'Guard') }}:
+              - ${{ layer.after }}
+        ${{ if eq(parameters.runMode, 'plan') }}:
+          # Plan mode: run every stage, whatever happened in earlier stages
+          # (only the branch guard and a manual cancel stop it).
+          condition: and(not(canceled()), eq(dependencies.Guard.result, 'Succeeded'))
+        ${{ else }}:
+          # Apply mode: strict. Any failure (or rejection) in an earlier stage
+          # stops every later stage.
+          condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+        jobs:
+          # Not selected in layersToRun: one agentless no-op job keeps the stage
+          # in the chain (it finishes in seconds and needs no agent).
+          - ${{ if not(or(eq(replace(parameters.layersToRun, ' ', ''), 'all'), contains(format(',{0},', replace(parameters.layersToRun, ' ', '')), format(',{0},', layer.stage)))) }}:
+              - job: NotSelected
+                displayName: Skipped - not in layersToRun
+                pool: server
+                steps:
+                  - task: Delay@1
+                    inputs:
+                      delayForMinutes: '0'
+
+          - ${{ if or(eq(replace(parameters.layersToRun, ' ', ''), 'all'), contains(format(',{0},', replace(parameters.layersToRun, ' ', '')), format(',{0},', layer.stage))) }}:
+              # 1 + 2. Plan and create-only check, one parallel job per module.
+              - ${{ each module in layer.modules }}:
+                  - job: Plan_${{ module.job }}
+                    displayName: Plan ${{ coalesce(module.label, module.name) }}
+                    pool:
+                      vmImage: ubuntu-latest
+                    timeoutInMinutes: 60
+                    steps:
+                      - checkout: self
+                        clean: true
+
+                      - task: TerraformInstaller@1
+                        displayName: Install Terraform $(terraformVersion)
+                        inputs:
+                          terraformVersion: $(terraformVersion)
+
+                      # Validate first, without AWS or the S3 backend, so code errors
+                      # are reported even when the plan below cannot run (missing
+                      # OIDC role, or lookups of earlier layers that do not exist yet).
+                      - task: Bash@3
+                        name: validate
+                        displayName: Validate the configuration (no AWS access)
+                        ${{ if eq(parameters.runMode, 'plan') }}:
+                          continueOnError: true
+                        env:
+                          TF_IN_AUTOMATION: 'true'
+                          TF_DATA_DIR: $(Agent.TempDirectory)/tf-data
+                          TF_ROOT: $(terraformRoot)
+                        inputs:
+                          workingDirectory: $(Build.SourcesDirectory)
+                          targetType: inline
+                          script: |
+                            set -euo pipefail
+                            echo "##vso[task.setvariable variable=result;isOutput=true]failed"
+                            mkdir -p "$TF_DATA_DIR"
+                            terraform -chdir="$TF_ROOT" init -input=false -backend=false
+                            terraform -chdir="$TF_ROOT" validate
+                            echo "##vso[task.setvariable variable=result;isOutput=true]ok"
+
+                      # In apply mode a failed validate skips this step (and fails
+                      # the job). In plan mode it still runs and reports its own result.
+                      - task: Bash@3
+                        name: plan
+                        displayName: Plan ${{ coalesce(module.label, module.name) }} and check it only creates
+                        ${{ if eq(parameters.runMode, 'plan') }}:
+                          continueOnError: true
+                        env:
+                          TF_IN_AUTOMATION: 'true'
+                          TF_DATA_DIR: $(Agent.TempDirectory)/tf-data
+                          MODULE_NAME: ${{ module.name }}
+                          # module.<name>, or the entry's "target" (one resource of it).
+                          TF_TARGET: ${{ coalesce(module.target, format('module.{0}', module.name)) }}
+                          ALLOW_UPDATE_MODULES: ${{ parameters.allowUpdateModules }}
+                          BACKEND_KEY: $(backendKeyPrefix)/${{ module.name }}/terraform.tfstate
+                          BACKEND_BUCKET: $(backendBucket)
+                          TF_ROOT: $(terraformRoot)
+                          EXPECTED_ACCOUNT_ID: $(expectedAccountId)
+                          AWS_REGION: $(awsRegion)
+                          AWS_SESSION_DURATION_SECONDS: $(awsSessionDurationSeconds)
+                          AWS_OIDC_ROLE_ARN: $(AWS_DEV_OIDC_ROLE_ARN)
+                          SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+                          SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+                        inputs:
+                          workingDirectory: $(Build.SourcesDirectory)
+                          targetType: inline
+                          script: |
+                            set -euo pipefail
+                            umask 077
+                            # Is this module listed in allowUpdateModules (or is it "all")?
+                            allow_update=false
+                            IFS=',' read -r -a allowed_modules <<<"${ALLOW_UPDATE_MODULES// /}"
+                            for allowed in "${allowed_modules[@]}"; do
+                              if [[ "$allowed" == "$MODULE_NAME" || "${allowed,,}" == "all" ]]; then
+                                allow_update=true
+                              fi
+                            done
+                            echo "##vso[task.setvariable variable=hasChanges;isOutput=true]false"
+                            # Result shown by the "Layer results" job; overwritten below
+                            # once the plan gets further.
+                            result() { echo "##vso[task.setvariable variable=result;isOutput=true]$1"; }
+                            result "failed: AWS sign-in"
+
+                            if [[ "${AWS_OIDC_ROLE_ARN:-}" != arn:aws:iam::"$EXPECTED_ACCOUNT_ID":role/?* ]]; then
+                              echo "##vso[task.logissue type=error]TODO: set the secret pipeline variable AWS_DEV_OIDC_ROLE_ARN (arn:aws:iam::$EXPECTED_ACCOUNT_ID:role/<role-name>)." >&2
+                              exit 1
+                            fi
+                            source scripts/aws-oidc.sh
+
+                            account=$(aws sts get-caller-identity --query Account --output text)
+                            if [[ "$account" != "$EXPECTED_ACCOUNT_ID" ]]; then
+                              echo "##vso[task.logissue type=error]Unexpected AWS account: $account" >&2
+                              exit 1
+                            fi
+
+                            plan_dir="$(Build.ArtifactStagingDirectory)/terraform-plan"
+                            mkdir -p "$plan_dir" "$TF_DATA_DIR"
+
+                            # First-time (empty) state files are allowed: Terraform starts
+                            # an empty state at this key on the first apply.
+                            if aws s3api head-object --bucket "$BACKEND_BUCKET" --key "$BACKEND_KEY" >/dev/null 2>&1; then
+                              echo "Existing state: s3://$BACKEND_BUCKET/$BACKEND_KEY"
+                            else
+                              echo "No state at s3://$BACKEND_BUCKET/$BACKEND_KEY yet: first deployment of $MODULE_NAME."
+                            fi
+
+                            result "failed: init"
+                            terraform -chdir="$TF_ROOT" init -input=false -reconfigure \
+                              -backend-config="bucket=$BACKEND_BUCKET" \
+                              -backend-config="key=$BACKEND_KEY" \
+                              -backend-config="region=$AWS_REGION" \
+                              -backend-config=encrypt=true
+
+                            # Data table stacks whose create outlived Terraform's timeout:
+                            # CloudFormation keeps creating, Terraform marks the stack
+                            # tainted, and the next plan would delete and recreate a
+                            # healthy table (BTSGSD-DEV-EMEA-SurveyDataTable, 2026-12-18).
+                            # Apply runs untaint such a stack once CloudFormation reports
+                            # it complete. A stack still in progress stops the job; a
+                            # failed one (e.g. ROLLBACK_COMPLETE) stays tainted and is
+                            # replaced (allowUpdateModules must list the module).
+                            if [[ "${{ parameters.runMode }}" == apply && " prompt_data_table bts_gsd_customer_number_data_table prod_connect_data_tables " == *" $MODULE_NAME "* ]]; then
+                              result "failed: tainted stack check"
+                              tainted_stacks=$(terraform -chdir="$TF_ROOT" state pull | jq -r '
+                                .resources[]? | select(.mode == "managed" and .type == "aws_cloudformation_stack") as $r
+                                | $r.instances[]? | select(.status == "tainted")
+                                | [ ((if $r.module then $r.module + "." else "" end) + $r.type + "." + $r.name
+                                     + (if .index_key == null then ""
+                                        elif (.index_key | type) == "string" then "[\"" + .index_key + "\"]"
+                                        else "[" + (.index_key | tostring) + "]" end)),
+                                    .attributes.id ] | @tsv')
+                              while IFS=$'\t' read -r address stack_id; do
+                                [[ -n "$address" ]] || continue
+                                stack_region=$(cut -d: -f4 <<<"$stack_id")
+                                stack_status=$(aws cloudformation describe-stacks --region "$stack_region" --stack-name "$stack_id" \
+                                  --query 'Stacks[0].StackStatus' --output text --no-cli-pager 2>/dev/null || echo UNKNOWN)
+                                if [[ "$stack_status" == CREATE_COMPLETE || "$stack_status" == UPDATE_COMPLETE ]]; then
+                                  echo "##vso[task.logissue type=warning]$MODULE_NAME: $address was tainted (its create outlived the Terraform timeout), but stack $stack_id is $stack_status. Untainted it, so the table is kept instead of replaced."
+                                  terraform -chdir="$TF_ROOT" untaint -lock-timeout=5m "$address"
+                                elif [[ "$stack_status" == *_IN_PROGRESS ]]; then
+                                  echo "##vso[task.logissue type=error]$MODULE_NAME: stack $stack_id is still $stack_status. Wait until it finishes (CloudFormation console, $stack_region), then start a new run." >&2
+                                  exit 1
+                                else
+                                  echo "$MODULE_NAME: $address is tainted and stack $stack_id is $stack_status, so the plan replaces it (allowUpdateModules must list $MODULE_NAME)."
+                                fi
+                              done <<<"$tainted_stacks"
+                            fi
+
+                            result "failed: plan"
+                            set +e
+                            echo "Plan target: $TF_TARGET"
+                            terraform -chdir="$TF_ROOT" plan -input=false -lock-timeout=5m \
+                              -detailed-exitcode -target="$TF_TARGET" -out="$plan_dir/tfplan"
+                            rc=$?
+                            set -e
+                            if [[ "$rc" -eq 0 ]]; then
+                              result "no changes"
+                              echo "No changes for $MODULE_NAME; nothing to apply."
+                              exit 0
+                            elif [[ "$rc" -ne 2 ]]; then
+                              echo "##vso[task.logissue type=error]terraform plan failed for $MODULE_NAME (exit $rc)." >&2
+                              exit "$rc"
+                            fi
+
+                            # Create-only check: every managed resource change must be a
+                            # plain create (or no-op). Updates, replacements, deletes and
+                            # state-only changes all fail the job. Modules listed in
+                            # allowUpdateModules may also update in place (drift
+                            # override) and replace the resource types in $replaceable:
+                            #   terraform_data - re-runs its script; its delete does
+                            #     nothing in AWS (no module has a destroy-time
+                            #     provisioner), e.g. a script that failed and left
+                            #     it tainted;
+                            #   awscc_wisdom_ai_prompt_version,
+                            #   awscc_wisdom_ai_agent_version and
+                            #   awscc_wisdom_ai_guardrail_version - publishes a new
+                            #     prompt/agent/guardrail version (create before
+                            #     destroy; the old version is then deleted);
+                            #   aws_lexv2models_bot_version "alias_text_logs" only -
+                            #     the Lex alias snapshot, republished when a locale
+                            #     is added (create before destroy; the alias moves
+                            #     to the new version, then the old one is deleted);
+                            #   aws_s3_object "template" only - the prompt data
+                            #     table CloudFormation template, whose key is its
+                            #     hash (create before destroy; the stack uses the
+                            #     new object, then the old one is deleted);
+                            #   aws_cloudformation_stack of prod_connect_data_tables
+                            #     "customer_number" only - the CustomerNumberDataTable
+                            #     stack, replaced once because the old stack is
+                            #     DELETE_FAILED (destroy first, then create);
+                            #   aws_cloudformation_stack of a data table module
+                            #     (prompt_data_table,
+                            #     bts_gsd_customer_number_data_table,
+                            #     prod_connect_data_tables) when TAINTED only - its
+                            #     create failed or timed out, e.g. the SurveyDataTable
+                            #     stack after the 30-minute timeout of 2026-12-18
+                            #     (destroy the stack and its table, then create it
+                            #     again from the CSV).
+                            # They may also delete the IAM types in $deletable: an
+                            # inline role policy, or a policy attached to a role
+                            # (the role and the managed policy themselves stay).
+                            # And they may delete a DEPOSED object of a type above
+                            # ($leftover): the old half of a create-before-destroy
+                            # replacement whose apply failed after the create (e.g.
+                            # the old prompt template object after run 5981886). The
+                            # current object is not touched.
+                            # Every other delete or replacement still fails.
+                            replaceable_types='(.type == "terraform_data" or .type == "awscc_wisdom_ai_prompt_version" or .type == "awscc_wisdom_ai_agent_version" or .type == "awscc_wisdom_ai_guardrail_version" or (.type == "aws_lexv2models_bot_version" and .name == "alias_text_logs") or (.type == "aws_s3_object" and .name == "template") or (.type == "aws_cloudformation_stack" and ((.module_address // "") | (startswith("module.prod_connect_data_tables[") and contains("customer_number")))) or (.type == "aws_cloudformation_stack" and .action_reason == "replace_because_tainted" and ((.module_address // "") | (. == "module.prompt_data_table" or . == "module.bts_gsd_customer_number_data_table" or startswith("module.prod_connect_data_tables[")))))'
+                            replaceable="$replaceable_types"' and .deposed == null and (.change.actions | sort) == ["create", "delete"]'
+                            leftover="$replaceable_types"' and .deposed != null and .change.actions == ["delete"]'
+                            deletable='(.type == "aws_iam_role_policy" or .type == "aws_iam_role_policy_attachment") and .deposed == null and .change.actions == ["delete"]'
+                            plan_json=$(terraform -chdir="$TF_ROOT" show -json "$plan_dir/tfplan")
+                            offenders=$(jq -r --argjson allow_update "$allow_update" '.resource_changes[]?
+                              | select(.mode == "managed")
+                              | select(.change.actions != ["create"] and .change.actions != ["no-op"])
+                              | select(($allow_update and .change.actions == ["update"]) | not)
+                              | select(($allow_update and '"$replaceable"') | not)
+                              | select(($allow_update and '"$deletable"') | not)
+                              | select(($allow_update and '"$leftover"') | not)
+                              | "\(.change.actions | join("+")) \(.address)\(if .deposed != null then " (deposed object \(.deposed))" else "" end)"' <<<"$plan_json")
+                            if [[ -n "$offenders" ]]; then
+                              result "failed: create-only check"
+                              echo "##vso[task.logissue type=error]Create-only check FAILED for $MODULE_NAME. The plan would change existing resources:" >&2
+                              printf '  %s\n' "$offenders" >&2
+                              if [[ "$allow_update" == true ]]; then
+                                echo "Updates, the listed replacements and IAM policy detachments are allowed for this module (allowUpdateModules), but other deletes and replacements are not." >&2
+                              else
+                                echo "Fix the cause, or re-run with this module in allowUpdateModules to update it in place." >&2
+                              fi
+                              exit 1
+                            fi
+                            creates=$(jq '[.resource_changes[]? | select(.mode == "managed" and .change.actions == ["create"])] | length' <<<"$plan_json")
+                            updates=$(jq '[.resource_changes[]? | select(.mode == "managed" and .change.actions == ["update"])] | length' <<<"$plan_json")
+                            reruns=$(jq '[.resource_changes[]? | select(.mode == "managed") | select('"$replaceable"')] | length' <<<"$plan_json")
+                            deletes=$(jq '[.resource_changes[]? | select(.mode == "managed") | select('"$deletable"')] | length' <<<"$plan_json")
+                            leftovers=$(jq '[.resource_changes[]? | select(.mode == "managed") | select('"$leftover"')] | length' <<<"$plan_json")
+                            if [[ "$creates" -eq 0 && "$updates" -eq 0 && "$reruns" -eq 0 && "$deletes" -eq 0 && "$leftovers" -eq 0 ]]; then
+                              result "no changes (outputs only)"
+                              echo "Only output values change for $MODULE_NAME; nothing to apply."
+                              exit 0
+                            fi
+                            echo "Create-only check passed: $creates resource(s) to create in $MODULE_NAME."
+                            jq -r '.resource_changes[]? | select(.mode == "managed" and .change.actions == ["create"]) | "  + \(.address)"' <<<"$plan_json"
+                            if [[ "$updates" -gt 0 ]]; then
+                              echo "##vso[task.logissue type=warning]$MODULE_NAME: $updates resource(s) will be UPDATED in place (allowUpdateModules override)."
+                              jq -r '.resource_changes[]? | select(.mode == "managed" and .change.actions == ["update"]) | "  ~ \(.address)"' <<<"$plan_json"
+                            fi
+                            if [[ "$reruns" -gt 0 ]]; then
+                              echo "##vso[task.logissue type=warning]$MODULE_NAME: $reruns resource(s) will be REPLACED (terraform_data re-run, new AI prompt/agent version, new Lex alias snapshot or a tainted data table stack; allowUpdateModules override)."
+                              jq -r '.resource_changes[]? | select(.mode == "managed") | select('"$replaceable"') | "  -/+ \(.address) (\(.action_reason // "replace"))"' <<<"$plan_json"
+                            fi
+                            if [[ "$deletes" -gt 0 ]]; then
+                              echo "##vso[task.logissue type=warning]$MODULE_NAME: $deletes IAM role polic(y/ies) will be DELETED or detached (allowUpdateModules override)."
+                              jq -r '.resource_changes[]? | select(.mode == "managed") | select('"$deletable"') | "  - \(.address)"' <<<"$plan_json"
+                            fi
+                            if [[ "$leftovers" -gt 0 ]]; then
+                              echo "##vso[task.logissue type=warning]$MODULE_NAME: $leftovers deposed object(s) left by an earlier failed replacement will be DELETED (allowUpdateModules override)."
+                              jq -r '.resource_changes[]? | select(.mode == "managed") | select('"$leftover"') | "  - \(.address) (deposed object \(.deposed))"' <<<"$plan_json"
+                            fi
+
+                            terraform -chdir="$TF_ROOT" show -no-color "$plan_dir/tfplan" > "$plan_dir/tfplan.txt"
+                            cp "$TF_ROOT/.terraform.lock.hcl" "$plan_dir/.terraform.lock.hcl"
+                            git rev-parse HEAD > "$plan_dir/source-version"
+
+                            # Lambda packages. The archive_file data sources build the
+                            # function ZIPs during plan, under $TF_ROOT/metadata/lambda.
+                            # Applying a saved plan does not rebuild them, and the apply
+                            # job starts from a clean checkout, so the exact ZIPs the plan
+                            # hashed travel with the plan and are restored before apply.
+                            if [[ -d "$TF_ROOT/metadata/lambda" ]]; then
+                              mkdir -p "$plan_dir/lambda-packages"
+                              cp -a "$TF_ROOT/metadata/lambda/." "$plan_dir/lambda-packages/"
+                              echo "Lambda packages saved with the plan:"
+                              (cd "$plan_dir/lambda-packages" && sha256sum -- *.zip)
+                            fi
+                            printf '%s\n' "s3://$BACKEND_BUCKET/$BACKEND_KEY" > "$plan_dir/backend-uri"
+                            summary="ok: $creates to create"
+                            [[ "$updates" -gt 0 ]] && summary+=", $updates to update"
+                            [[ "$reruns" -gt 0 ]] && summary+=", $reruns to replace (re-run / new version)"
+                            [[ "$deletes" -gt 0 ]] && summary+=", $deletes IAM polic(y/ies) to delete"
+                            result "$summary"
+                            echo "##vso[task.setvariable variable=hasChanges;isOutput=true]true"
+
+                      - publish: $(Build.ArtifactStagingDirectory)/terraform-plan
+                        displayName: Publish saved plan
+                        artifact: plan-${{ module.job }}
+                        condition: and(succeeded(), eq(variables['plan.hasChanges'], 'true'))
+
+              # Layer results: one line per module (validate, plan). In plan mode
+              # it always runs and marks the layer "succeeded with issues" when a
+              # module failed. In apply mode it runs only when every plan passed,
+              # and decides whether the layer needs a review at all.
+              - job: Summary
+                displayName: Layer results
+                dependsOn:
+                  - ${{ each module in layer.modules }}:
+                      - Plan_${{ module.job }}
+                ${{ if eq(parameters.runMode, 'plan') }}:
+                  condition: not(canceled())
+                pool:
+                  vmImage: ubuntu-latest
+                variables:
+                  ${{ each module in layer.modules }}:
+                    # Always set, so a module whose job failed early still gets a row.
+                    ${{ format('tfmodule_{0}', module.job) }}: ${{ coalesce(module.label, module.name) }}
+                    ${{ format('changes_{0}', module.job) }}: $[ dependencies.Plan_${{ module.job }}.outputs['plan.hasChanges'] ]
+                    ${{ format('validate_{0}', module.job) }}: $[ dependencies.Plan_${{ module.job }}.outputs['validate.result'] ]
+                    ${{ format('planresult_{0}', module.job) }}: $[ dependencies.Plan_${{ module.job }}.outputs['plan.result'] ]
+                steps:
+                  - checkout: none
+                  - bash: |
+                      set -euo pipefail
+                      any=false
+                      failed=0
+                      printf '%-40s | %-8s | %s\n' Module Validate Plan
+                      for name in $(compgen -e | grep '^TFMODULE_' | sort || true); do
+                        job=${name#TFMODULE_}
+                        validate_var="VALIDATE_$job"
+                        plan_var="PLANRESULT_$job"
+                        changes_var="CHANGES_$job"
+                        validate=${!validate_var:-}
+                        plan=${!plan_var:-}
+                        [[ -n "$validate" ]] || validate="not run"
+                        [[ -n "$plan" ]] || plan="not run"
+                        printf '%-40s | %-8s | %s\n' "${!name}" "$validate" "$plan"
+                        if [[ "${!changes_var:-}" == true ]]; then any=true; fi
+                        if [[ "$validate" != ok || ( "$plan" != ok* && "$plan" != "no changes"* ) ]]; then
+                          failed=$((failed + 1))
+                        fi
+                      done
+                      echo "##vso[task.setvariable variable=anyChanges;isOutput=true]$any"
+                      if [[ "$failed" -gt 0 ]]; then
+                        echo "##vso[task.logissue type=warning]${{ layer.stage }}: $failed module(s) failed validate or plan. See the table above and each Plan job log."
+                        echo "##vso[task.complete result=SucceededWithIssues;]"
+                      fi
+                    name: summary
+                    displayName: Validate and plan result per module
+
+              - ${{ if eq(parameters.runMode, 'apply') }}:
+                  # 3. Manual approval of the layer.
+                  - job: Review
+                    displayName: Approve ${{ layer.stage }}
+                    dependsOn: Summary
+                    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), eq(dependencies.Summary.outputs['summary.anyChanges'], 'true'))
+                    pool: server
+                    timeoutInMinutes: 1500
+                    steps:
+                      - task: ManualValidation@1
+                        timeoutInMinutes: 1440
+                        inputs:
+                          notifyUsers: ''
+                          allowApproversToApproveTheirOwnRuns: true
+                          instructions: '${{ layer.title }}. Every plan in this layer passed the create-only check. Read each Plan job log (or the tfplan.txt artifact), then Resume to apply or Reject to stop.'
+                          onTimeout: reject
+
+                  # 4. Apply the saved plans, one parallel job per changed module.
+                  - ${{ each module in layer.modules }}:
+                      - deployment: Apply_${{ module.job }}
+                        displayName: Apply ${{ coalesce(module.label, module.name) }}
+                        dependsOn:
+                          - Review
+                          - Plan_${{ module.job }}
+                        condition: and(eq(dependencies.Review.result, 'Succeeded'), eq(dependencies.Plan_${{ module.job }}.outputs['plan.hasChanges'], 'true'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+                        environment: dev-emea
+                        pool:
+                          vmImage: ubuntu-latest
+                        # 180: a data table stack can take 100 min to create
+                        # plus 60 to delete (replacing a tainted one). Applies
+                        # over an hour also need awsSessionDurationSeconds
+                        # above 3600.
+                        timeoutInMinutes: 180
+                        strategy:
+                          runOnce:
+                            deploy:
+                              steps:
+                                - checkout: self
+                                  clean: true
+
+                                - download: current
+                                  artifact: plan-${{ module.job }}
+                                  displayName: Download saved plan
+
+                                - task: TerraformInstaller@1
+                                  displayName: Install Terraform $(terraformVersion)
+                                  inputs:
+                                    terraformVersion: $(terraformVersion)
+
+                                - task: Bash@3
+                                  displayName: Apply saved plan for ${{ coalesce(module.label, module.name) }}
+                                  env:
+                                    TF_IN_AUTOMATION: 'true'
+                                    TF_DATA_DIR: $(Agent.TempDirectory)/tf-data
+                                    MODULE_NAME: ${{ module.name }}
+                                    BACKEND_KEY: $(backendKeyPrefix)/${{ module.name }}/terraform.tfstate
+                                    BACKEND_BUCKET: $(backendBucket)
+                                    TF_ROOT: $(terraformRoot)
+                                    EXPECTED_ACCOUNT_ID: $(expectedAccountId)
+                                    AWS_REGION: $(awsRegion)
+                                    AWS_SESSION_DURATION_SECONDS: $(awsSessionDurationSeconds)
+                                    AWS_OIDC_ROLE_ARN: $(AWS_DEV_OIDC_ROLE_ARN)
+                                    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+                                    SYSTEM_OIDCREQUESTURI: $(System.OidcRequestUri)
+                                  inputs:
+                                    workingDirectory: $(Build.SourcesDirectory)
+                                    targetType: inline
+                                    script: |
+                                      set -euo pipefail
+                                      umask 077
+
+                                      if [[ "$(Build.SourceBranch)" != refs/heads/main ]]; then
+                                        echo "##vso[task.logissue type=error]Apply runs only from main." >&2
+                                        exit 1
+                                      fi
+                                      if [[ "${AWS_OIDC_ROLE_ARN:-}" != arn:aws:iam::"$EXPECTED_ACCOUNT_ID":role/?* ]]; then
+                                        echo "##vso[task.logissue type=error]TODO: set the secret pipeline variable AWS_DEV_OIDC_ROLE_ARN." >&2
+                                        exit 1
+                                      fi
+                                      source scripts/aws-oidc.sh
+
+                                      account=$(aws sts get-caller-identity --query Account --output text)
+                                      if [[ "$account" != "$EXPECTED_ACCOUNT_ID" ]]; then
+                                        echo "##vso[task.logissue type=error]Unexpected AWS account: $account" >&2
+                                        exit 1
+                                      fi
+
+                                      plan_dir="$(Pipeline.Workspace)/plan-${{ module.job }}"
+                                      test -s "$plan_dir/tfplan"
+                                      if ! cmp -s "$plan_dir/source-version" <(git rev-parse HEAD); then
+                                        echo "##vso[task.logissue type=error]The source revision differs from the saved plan." >&2
+                                        exit 1
+                                      fi
+                                      if ! cmp -s "$plan_dir/backend-uri" <(printf '%s\n' "s3://$BACKEND_BUCKET/$BACKEND_KEY"); then
+                                        echo "##vso[task.logissue type=error]The state location differs from the saved plan." >&2
+                                        exit 1
+                                      fi
+                                      cp "$plan_dir/.terraform.lock.hcl" "$TF_ROOT/.terraform.lock.hcl"
+                                      mkdir -p "$TF_DATA_DIR"
+
+                                      # Restore the Lambda ZIPs built (and hashed) by the plan.
+                                      if [[ -d "$plan_dir/lambda-packages" ]]; then
+                                        mkdir -p "$TF_ROOT/metadata/lambda"
+                                        cp -a "$plan_dir/lambda-packages/." "$TF_ROOT/metadata/lambda/"
+                                        echo "Lambda packages restored from the plan:"
+                                        (cd "$TF_ROOT/metadata/lambda" && sha256sum -- *.zip)
+                                      fi
+
+                                      terraform -chdir="$TF_ROOT" init -input=false -reconfigure -lockfile=readonly \
+                                        -backend-config="bucket=$BACKEND_BUCKET" \
+                                        -backend-config="key=$BACKEND_KEY" \
+                                        -backend-config="region=$AWS_REGION" \
+                                        -backend-config=encrypt=true
+
+                                      # Terraform refuses a saved plan whose state changed since
+                                      # it was made ("stale plan"), so nothing unreviewed is applied.
+                                      terraform -chdir="$TF_ROOT" apply -input=false -lock-timeout=5m "$plan_dir/tfplan"

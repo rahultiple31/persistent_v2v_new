@@ -1,0 +1,3670 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "Set logging",
+  "Metadata": {
+    "entryPointPosition": {
+      "x": -1140,
+      "y": 1420
+    },
+    "ActionMetadata": {
+      "Connect assistant": {
+        "position": {
+          "x": 1120,
+          "y": 1300
+        },
+        "isFriendlyName": true,
+        "children": [
+          "Connect assistant-KYmgAzQGaG"
+        ],
+        "parameters": {
+          "OrchestrationAIAgentConfiguration": {
+            "AgentAssistanceAgentVersionArn": {
+              "useAIAgentDropdown": true,
+              "aiAgentName": "BTSGSD-DEV-JAPAC-SupportAgent"
+            }
+          }
+        },
+        "fragments": {
+          "SetContactData": "Connect assistant-KYmgAzQGaG"
+        },
+        "useAIAgentDropdown": true,
+        "aiAgentName": "BTSGSD-DEV-JAPAC-SupportAgent"
+      },
+      "Connect assistant-KYmgAzQGaG": {
+        "position": {
+          "x": 1120,
+          "y": 1300
+        },
+        "isFriendlyName": true,
+        "dynamicParams": []
+      },
+      "Set voice": {
+        "position": {
+          "x": 560,
+          "y": 1300
+        },
+        "isFriendlyName": true,
+        "children": [
+          "Set voice-4RvKb6BQLx"
+        ],
+        "parameters": {
+          "TextToSpeechEngine": {
+            "voiceProvider": "connect:agentic"
+          },
+          "TextToSpeechVoice": {
+            "languageCode": "$.Attributes.language_name",
+            "useDynamic": true
+          }
+        },
+        "overrideConsoleVoice": true,
+        "fragments": {
+          "SetContactData": "Set voice-4RvKb6BQLx"
+        },
+        "overrideLanguageAttribute": true
+      },
+      "Set voice-4RvKb6BQLx": {
+        "position": {
+          "x": 560,
+          "y": 1300
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "LanguageCode": {
+            "useDynamic": true
+          }
+        },
+        "dynamicParams": [
+          "languageCode"
+        ]
+      },
+      "Set_Lookup_Matched": {
+        "position": {
+          "x": 2240,
+          "y": 260
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "Attributes": {
+            "Active": {
+              "useDynamic": true
+            },
+            "Email": {
+              "useDynamic": true
+            },
+            "FieldForce": {
+              "useDynamic": true
+            },
+            "FirstName": {
+              "useDynamic": true
+            },
+            "LastName": {
+              "useDynamic": true
+            },
+            "UPI": {
+              "useDynamic": true
+            },
+            "UserId": {
+              "useDynamic": true
+            },
+            "UserStatus": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicParams": [
+          "Active",
+          "Email",
+          "FieldForce",
+          "FirstName",
+          "LastName",
+          "UPI",
+          "UserId",
+          "UserStatus"
+        ]
+      },
+      "Guard_Decision_Complete": {
+        "position": {
+          "x": 3080,
+          "y": 520
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "a90e8216-da1e-4815-8b65-d15316a08c25",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "true"
+          },
+          {
+            "id": "1da37d61-6ff1-4694-ab62-6f8127eb4e44",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "false"
+          }
+        ]
+      },
+      "Guard_Recovery_Message": {
+        "position": {
+          "x": 3360,
+          "y": 260
+        },
+        "isFriendlyName": true
+      },
+      "Guard_Recovery_Disconnect": {
+        "position": {
+          "x": 3640,
+          "y": 520
+        },
+        "isFriendlyName": true
+      },
+      "Survey FLow": {
+        "position": {
+          "x": 4200,
+          "y": 520
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "ContactFlowId": {
+            "displayName": "BTSGSD-DEV-JAPAC-SurveyFlow"
+          }
+        },
+        "ContactFlow": {
+          "text": "BTSGSD-DEV-JAPAC-SurveyFlow"
+        }
+      },
+      "Phone_Lookup": {
+        "position": {
+          "x": 1680,
+          "y": 260
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "LambdaFunctionARN": {
+            "displayName": "BTSGSD-DEV-JAPAC-SNOW"
+          }
+        },
+        "dynamicMetadata": {
+          "caller_ani": false
+        }
+      },
+      "Check_PhoneLookupStatus": {
+        "position": {
+          "x": 1960,
+          "y": 260
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "32338127-8050-4531-b67c-78282e69392c",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Matched"
+          },
+          {
+            "id": "9326556b-dadd-44c0-8004-929b7006ff27",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "NotMatched"
+          }
+        ]
+      },
+      "bf591c98-43de-4a70-bd8a-2c7e6150d9d3": {
+        "position": {
+          "x": 3920,
+          "y": 520
+        },
+        "dynamicParams": []
+      },
+      "Intent_check": {
+        "position": {
+          "x": 3360,
+          "y": 520
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "893da64c-f517-477d-ac45-cab68b988132",
+            "operator": {
+              "name": "Contains",
+              "value": "Contains",
+              "shortDisplay": "contains"
+            },
+            "value": "TECHSPOT"
+          },
+          {
+            "id": "8c11bd15-beba-44ad-b68c-0074a2facf3f",
+            "operator": {
+              "name": "Contains",
+              "value": "Contains",
+              "shortDisplay": "contains"
+            },
+            "value": "Out of Scope"
+          },
+          {
+            "id": "2e9fbb2c-62be-44b2-b091-eb7dfb17679b",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Patient/Customer - Misroute"
+          },
+          {
+            "id": "63110dcb-9817-4ed5-8cc8-df5b6986c5df",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "TECHSPOT - Live Agent"
+          },
+          {
+            "id": "4a7fa86e-f9da-426d-97c2-8cf05a1daf55",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Unverified - Verification Failed"
+          }
+        ]
+      },
+      "TechSpot_Handoff": {
+        "position": {
+          "x": 3640,
+          "y": 780
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "Set_Lookup_NotMatched": {
+        "position": {
+          "x": 2520,
+          "y": 260
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "Attributes": {
+            "OpeningPrompt": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicParams": [
+          "OpeningPrompt"
+        ]
+      },
+      "Set_Lookup": {
+        "position": {
+          "x": 2240,
+          "y": 520
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "Attributes": {
+            "OpeningPrompt": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicParams": [
+          "OpeningPrompt"
+        ]
+      },
+      "Set_Lookup_Error": {
+        "position": {
+          "x": 1960,
+          "y": 780
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "Attributes": {
+            "OpeningPrompt": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicParams": [
+          "OpeningPrompt"
+        ]
+      },
+      "Verify_Intro_Message": {
+        "position": {
+          "x": 1400,
+          "y": 260
+        },
+        "isFriendlyName": true
+      },
+      "Survey Announcement": {
+        "position": {
+          "x": 4480,
+          "y": 780
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "4f7483b8-1508-4445-9677-1b53d7398106": {
+        "position": {
+          "x": 4480,
+          "y": 1040
+        },
+        "parameters": {
+          "EventHooks": {
+            "CustomerRemaining": {
+              "displayName": "BTSGSD-DEV-JAPAC-SurveyFlow"
+            }
+          }
+        },
+        "contactFlow": {
+          "text": "BTSGSD-DEV-JAPAC-SurveyFlow",
+          "id": "${survey_flow_arn}"
+        }
+      },
+      "af225c24-d0bb-4fdd-8174-5052d6736e33": {
+        "position": {
+          "x": 4480,
+          "y": 1300
+        },
+        "dynamicParams": []
+      },
+      "dfdc562a-babd-4bcc-a1bb-4ed5697d1281": {
+        "position": {
+          "x": 280,
+          "y": 1300
+        },
+        "parameters": {
+          "VoiceBehavior": {
+            "VoiceAnalyticsBehavior": {
+              "AnalyticsLanguages": {
+                "useDynamic": true
+              }
+            }
+          }
+        }
+      },
+      "727397f7-9e31-40f0-bfb0-2ff97c539701": {
+        "position": {
+          "x": 840,
+          "y": 1040
+        },
+        "parameters": {
+          "Text": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "7710ed3c-0a86-496d-a779-0b6f3b243247": {
+        "position": {
+          "x": 0,
+          "y": 1300
+        },
+        "parameters": {
+          "Attributes": {
+            "amazon_voice": {
+              "useDynamic": true
+            },
+            "country": {
+              "useDynamic": true
+            },
+            "fieldforce_helpdesk": {
+              "useDynamic": true
+            },
+            "hr_contact": {
+              "useDynamic": true
+            },
+            "language": {
+              "useDynamic": true
+            },
+            "language_name": {
+              "useDynamic": true
+            },
+            "medcom_contact": {
+              "useDynamic": true
+            },
+            "region": {
+              "useDynamic": true
+            },
+            "veeva_contact": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicParams": [
+          "amazon_voice",
+          "country",
+          "fieldforce_helpdesk",
+          "hr_contact",
+          "language",
+          "language_name",
+          "medcom_contact",
+          "region",
+          "veeva_contact"
+        ]
+      },
+      "Set logging": {
+        "position": {
+          "x": -840,
+          "y": 1560
+        },
+        "isFriendlyName": true
+      },
+      "e3322922-436d-4c83-89d8-af99c4637af0": {
+        "position": {
+          "x": -560,
+          "y": 1560
+        },
+        "parameters": {
+          "Attributes": {
+            "OriginalContactId": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicParams": [
+          "OriginalContactId"
+        ]
+      },
+      "Guard_Lambda_Complete": {
+        "position": {
+          "x": 2800,
+          "y": 520
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "LambdaFunctionARN": {
+            "displayName": "BTSGSD-DEV-JAPAC-silence_guard"
+          }
+        },
+        "dynamicMetadata": {
+          "CallSummary": false,
+          "ContactId": false,
+          "ExpectedTool": false,
+          "Intent": false,
+          "RoutingIntent": false,
+          "Tool": false,
+          "VerificationStatus": false,
+          "VerifiedVia": false,
+          "reason": false,
+          "region": false
+        }
+      },
+      "region_check": {
+        "position": {
+          "x": 3080,
+          "y": 780
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "3cbff79b-5468-4255-9124-348ae2641ba2",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "LATAM"
+          }
+        ]
+      },
+      "Update session data": {
+        "position": {
+          "x": 1680,
+          "y": 1300
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "LambdaFunctionARN": {
+            "displayName": "BTSGSD-DEV-JAPAC-UpdateSessionAttributes"
+          },
+          "LambdaInvocationAttributes": {
+            "Active": {
+              "useDynamic": true
+            },
+            "CallerAni": {
+              "useDynamic": true
+            },
+            "ContactId": {
+              "useDynamic": true
+            },
+            "Email": {
+              "useDynamic": true
+            },
+            "FieldForce": {
+              "useDynamic": true
+            },
+            "FirstName": {
+              "useDynamic": true
+            },
+            "LastName": {
+              "useDynamic": true
+            },
+            "PhoneLookupStatus": {
+              "useDynamic": true
+            },
+            "Region": {
+              "useDynamic": true
+            },
+            "UPI": {
+              "useDynamic": true
+            },
+            "UserId": {
+              "useDynamic": true
+            },
+            "UserStatus": {
+              "useDynamic": true
+            },
+            "language_name": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicMetadata": {
+          "Active": true,
+          "CallerAni": true,
+          "ContactId": true,
+          "Email": true,
+          "FieldForce": true,
+          "FirstName": true,
+          "LastName": true,
+          "PhoneLookupStatus": true,
+          "Region": true,
+          "UPI": true,
+          "UserId": true,
+          "UserStatus": true,
+          "language_name": true
+        }
+      },
+      "Session_Update_Status_Check": {
+        "position": {
+          "x": 1960,
+          "y": 1560
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "64b90b29-07ec-4da6-8332-c49d1cb48db6",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "success"
+          }
+        ]
+      },
+      "Bot_Retry_Set": {
+        "position": {
+          "x": 1680,
+          "y": 1560
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "Attributes": {
+            "OpeningPrompt": {
+              "useDynamic": false
+            },
+            "bot_retry": {
+              "useDynamic": false
+            }
+          }
+        },
+        "dynamicParams": []
+      },
+      "Bot_Retry_Check": {
+        "position": {
+          "x": 1680,
+          "y": 2080
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "04bd1e71-9345-4b70-9ed3-b86f091c2db3",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "1"
+          }
+        ]
+      },
+      "Bot_Outage_Message": {
+        "position": {
+          "x": 2520,
+          "y": 1820
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "Set_Outage_Attributes": {
+        "position": {
+          "x": 2800,
+          "y": 2080
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "Attributes": {
+            "IVR_Prefferred_Language": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicParams": [
+          "IVR_Prefferred_Language"
+        ]
+      },
+      "TopLevelBlocker_Message": {
+        "position": {
+          "x": 560,
+          "y": 1040
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "DataTableId": {
+            "displayName": "BTSGSD-DEV-JAPAC-TopLevelBlockerMessage"
+          }
+        }
+      },
+      "Load lang config": {
+        "position": {
+          "x": -280,
+          "y": 1560
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "DataTableId": {
+            "displayName": "BTSGSD-DEV-JAPAC-CustomerNumberDataTable"
+          }
+        }
+      },
+      "FieldForce_Transfer": {
+        "position": {
+          "x": 3360,
+          "y": 2340
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "39306ccb-e4ef-4007-b773-1fa9515a9bda": {
+        "position": {
+          "x": 4480,
+          "y": 520
+        }
+      },
+      "ff_unverified_message": {
+        "position": {
+          "x": 3640,
+          "y": 2340
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "FF_Unverified_Fallback": {
+        "position": {
+          "x": 3640,
+          "y": 3120
+        },
+        "isFriendlyName": true
+      },
+      "liveAgent_transfer_message": {
+        "position": {
+          "x": 3640,
+          "y": 2860
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "LiveAgent_Transfer_Fallback": {
+        "position": {
+          "x": 3640,
+          "y": 3380
+        },
+        "isFriendlyName": true
+      },
+      "eb9ee292-4f12-4ac6-b1b5-ee5b2bc89634": {
+        "position": {
+          "x": 2800,
+          "y": 1560
+        },
+        "parameters": {
+          "Attributes": {
+            "IVR_Prefferred_Language": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicParams": [
+          "IVR_Prefferred_Language"
+        ]
+      },
+      "41bcd547-33a2-49a2-961d-021ba96452b9": {
+        "position": {
+          "x": 2495.2,
+          "y": 1312.8
+        },
+        "parameters": {
+          "Attributes": {
+            "IVR_Prefferred_Language": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicParams": [
+          "IVR_Prefferred_Language"
+        ]
+      },
+      "a82cf168-b030-4e48-bb7d-e297b5d56040": {
+        "position": {
+          "x": 5040,
+          "y": 1040
+        }
+      },
+      "79ea98c1-3509-4797-a38c-e61cf55ba247": {
+        "position": {
+          "x": 5880,
+          "y": 2600
+        }
+      },
+      "Queue_Unavailable_Message": {
+        "position": {
+          "x": 5320,
+          "y": 1040
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "MedCom_Helpdesk": {
+        "position": {
+          "x": 3920,
+          "y": 1820
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "ThirdPartyPhoneNumber": {
+            "countryCode": "",
+            "useDynamic": true
+          }
+        }
+      },
+      "HR_Helpdesk": {
+        "position": {
+          "x": 3360,
+          "y": 1820
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "ThirdPartyPhoneNumber": {
+            "countryCode": "",
+            "useDynamic": true
+          }
+        }
+      },
+      "FieldForce_Helpdesk": {
+        "position": {
+          "x": 3640,
+          "y": 1820
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "ThirdPartyPhoneNumber": {
+            "useDynamic": true
+          }
+        }
+      },
+      "Veeva_Helpdesk": {
+        "position": {
+          "x": 3920,
+          "y": 2080
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "ThirdPartyPhoneNumber": {
+            "countryCode": "",
+            "useDynamic": true
+          }
+        }
+      },
+      "2eca3a18-cc11-4ef6-a547-7afbe49e5031": {
+        "position": {
+          "x": 2800,
+          "y": 780
+        },
+        "parameters": {
+          "EventHooks": {
+            "DefaultAgentUI": {
+              "displayName": "BTSGSD-DEV-JAPAC-Views",
+              "useSetEventHook": true
+            }
+          }
+        }
+      },
+      "playprompt_1": {
+        "position": {
+          "x": 3640,
+          "y": 1560
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "7fba18fc-4f69-445b-9f9d-7a50e1a8ef70": {
+        "position": {
+          "x": 4200,
+          "y": 780
+        },
+        "parameters": {
+          "QueueId": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "111173fa-7c96-4cb2-b7b0-9c5e97d7109a": {
+        "position": {
+          "x": 4200,
+          "y": 1560
+        }
+      },
+      "Welcome_Greeting": {
+        "position": {
+          "x": 1680,
+          "y": 1040
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": false
+          }
+        }
+      },
+      "Global Error Message": {
+        "position": {
+          "x": 1680,
+          "y": 2340
+        },
+        "isFriendlyName": true
+      },
+      "4e9fff7e-aba3-4ccb-9c70-94c7a9ff094f": {
+        "position": {
+          "x": 1400,
+          "y": 1040
+        }
+      },
+      "eb514682-6351-4668-9f25-3491d6698703": {
+        "position": {
+          "x": 1120,
+          "y": 1040
+        },
+        "parameters": {
+          "DataTableId": {
+            "displayName": "BTSGSD-DEV-JAPAC-PROMPT-DATATABLE"
+          }
+        }
+      },
+      "Get customer input-L4Nj72lYly": {
+        "position": {
+          "x": 1960,
+          "y": 1820
+        },
+        "isFriendlyName": true,
+        "children": [
+          "Get customer input-L4Nj72lYly-9EnBazPEpm",
+          "Get customer input-L4Nj72lYly-tyjBPXF7m4"
+        ],
+        "parameters": {
+          "WisdomAssistantArn": {
+            "useAIAgentDropdown": true,
+            "aiAgentName": "BTSGSD-DEV-JAPAC-SupportAgent",
+            "aiAgentVersionArn": "${ai_agent_version_arn}"
+          }
+        },
+        "fragments": {
+          "SetContactData": "Get customer input-L4Nj72lYly-9EnBazPEpm"
+        },
+        "useAIAgentDropdown": true,
+        "aiAgentName": "BTSGSD-DEV-JAPAC-SupportAgent",
+        "aiAgentVersionArn": "${ai_agent_version_arn}"
+      },
+      "Get customer input-L4Nj72lYly-9EnBazPEpm": {
+        "position": {
+          "x": 1960,
+          "y": 1820
+        },
+        "isFriendlyName": true,
+        "dynamicParams": []
+      },
+      "Get customer input-L4Nj72lYly-tyjBPXF7m4": {
+        "position": {
+          "x": 1960,
+          "y": 1820
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "Text": {
+            "useDynamic": true
+          },
+          "LexV2Bot": {
+            "AliasArn": {
+              "displayName": "btsgsd-alias-prod-sso",
+              "lexV2BotName": "BTSGSD-DEV-JAPAC-IT-Support_Agent",
+              "useLexBotDropdown": true
+            }
+          },
+          "LexSessionAttributes": {
+            "x-amz-lex:audio:locale-override": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicMetadata": {
+          "x-amz-lex:allow-interrupt:*:*": false,
+          "x-amz-lex:audio:end-timeout-ms:*:*": false,
+          "x-amz-lex:audio:locale-override": true,
+          "x-amz-lex:audio:max-length-ms:*:*": false,
+          "x-amz-lex:audio:start-timeout-ms:*:*": false,
+          "x-amz-lex:q-in-connect:session-arn": false,
+          "x-amz-lex:q-in-connect:ai-agent-arn": false
+        },
+        "useLexBotDropdown": true,
+        "lexV2BotName": "BTSGSD-DEV-JAPAC-IT-Support_Agent",
+        "lexV2BotAliasName": "btsgsd-alias-prod-sso",
+        "useDynamic": true,
+        "conditionMetadata": []
+      },
+      "83ca2800-0a7d-455b-a9ea-d6e7b88f5b90": {
+        "position": {
+          "x": 2261.6,
+          "y": 1322.4
+        },
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "b54fde63-54c5-431d-90cc-c2b3382fd8ea",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "en-US"
+          },
+          {
+            "id": "9ce86c70-e933-4b30-8222-e161880729c3",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "es-MX"
+          },
+          {
+            "id": "aa2a5591-5e76-4948-b2f5-c74fbddd2d45",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "pt-BR"
+          },
+          {
+            "id": "996c4418-36ce-4b61-8cc5-941e89752e18",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "pt-PT"
+          },
+          {
+            "id": "93fcf890-2f0a-488f-9da6-4a02a063204f",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "es-ES"
+          }
+        ]
+      },
+      "1d547c07-9bda-4db4-82f5-fd8675aeec8e": {
+        "position": {
+          "x": 2000,
+          "y": 1256.8
+        },
+        "parameters": {
+          "Attributes": {
+            "CallSummary": {
+              "useDynamic": true
+            },
+            "CallerName": {
+              "useDynamic": true
+            },
+            "Customer_Prefferred_Language": {
+              "useDynamic": true
+            },
+            "Dialed_Number": {
+              "useDynamic": true
+            },
+            "Email": {
+              "useDynamic": true
+            },
+            "Intent": {
+              "useDynamic": true
+            },
+            "RoutingIntent": {
+              "useDynamic": true
+            },
+            "ScreenPopURL": {
+              "useDynamic": true
+            },
+            "Tool": {
+              "useDynamic": true
+            },
+            "UPI": {
+              "useDynamic": true
+            },
+            "UserId": {
+              "useDynamic": true
+            },
+            "UserStatus": {
+              "useDynamic": true
+            },
+            "VerificationStatus": {
+              "useDynamic": true
+            },
+            "VerifiedVia": {
+              "useDynamic": true
+            }
+          }
+        },
+        "dynamicParams": [
+          "CallSummary",
+          "CallerName",
+          "Customer_Prefferred_Language",
+          "Dialed_Number",
+          "Email",
+          "Intent",
+          "RoutingIntent",
+          "ScreenPopURL",
+          "Tool",
+          "UPI",
+          "UserId",
+          "UserStatus",
+          "VerificationStatus",
+          "VerifiedVia"
+        ]
+      },
+      "Language IVR Preffered": {
+        "position": {
+          "x": 2518.4,
+          "y": 1090.4
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "DataTableId": {
+            "displayName": "BTSGSD-DEV-JAPAC-PROMPT-DATATABLE"
+          }
+        }
+      },
+      "6502b147-d4e1-4c62-9d07-4e78dee64146": {
+        "position": {
+          "x": 2766.4,
+          "y": 1143.2
+        }
+      },
+      "LATAM_Queue": {
+        "position": {
+          "x": 3080,
+          "y": 1040
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "QueueId": {
+            "displayName": "BTSGSD-PROD-LATAM-MAIN-QUEUE"
+          }
+        },
+        "queue": {
+          "text": "BTSGSD-PROD-LATAM-MAIN-QUEUE"
+        }
+      },
+      "Escalate": {
+        "position": {
+          "x": 3360,
+          "y": 1560
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "QueueId": {
+            "displayName": "BTSGSD-DEV-JAPAC-MAIN-QUEUE"
+          }
+        },
+        "queue": {
+          "text": "BTSGSD-DEV-JAPAC-MAIN-QUEUE"
+        }
+      },
+      "dee99da3-87ae-4d65-bec8-807aee8c9d86": {
+        "position": {
+          "x": 3920,
+          "y": 1040
+        },
+        "parameters": {
+          "EventHooks": {
+            "CustomerQueue": {
+              "displayName": "BTSGSD-DEV-JAPAC-CustomerQueueFlow"
+            }
+          }
+        },
+        "contactFlow": {
+          "text": "BTSGSD-DEV-JAPAC-CustomerQueueFlow",
+          "id": "${customer_queue_flow_arn}"
+        },
+        "customerOrAgent": true
+      },
+      "error_message_2": {
+        "position": {
+          "x": 3920,
+          "y": 1560
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "1f32821c-5463-4926-88d7-0a26fa37a370": {
+        "position": {
+          "x": 3360,
+          "y": 1040
+        }
+      },
+      "8b059e81-a794-49b1-983d-47066f6b4189": {
+        "position": {
+          "x": 3640,
+          "y": 1040
+        },
+        "parameters": {
+          "LambdaFunctionARN": {
+            "displayName": "BTSGSD-DEV-JAPAC-conversionOfQueueMetrics"
+          }
+        },
+        "dynamicMetadata": {
+          "invocationType": false
+        }
+      },
+      "Tech_Failure_Message": {
+        "position": {
+          "x": 3360,
+          "y": 1300
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": false
+          }
+        }
+      },
+      "Check contact attributes": {
+        "position": {
+          "x": 3080,
+          "y": 1560
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "5f19ddc1-173e-4fc2-9069-1e49577ec2a3",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Escalate"
+          },
+          {
+            "id": "aaa62afb-40bf-4374-8435-91f65fe452c5",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Complete"
+          }
+        ]
+      },
+      "Tech_Failure_Check": {
+        "position": {
+          "x": 3080,
+          "y": 1300
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "9ebb3f1e-1c85-4822-acd3-5c30e79e5c7a",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Unverified - Lookup Error"
+          }
+        ]
+      },
+      "Guard_Lambda_Escalate": {
+        "position": {
+          "x": 2800,
+          "y": 260
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "LambdaFunctionARN": {
+            "displayName": "BTSGSD-DEV-JAPAC-silence_guard"
+          }
+        },
+        "dynamicMetadata": {
+          "CallSummary": false,
+          "ContactId": false,
+          "ExpectedTool": false,
+          "Intent": false,
+          "RoutingIntent": false,
+          "Tool": false,
+          "VerificationStatus": false,
+          "VerifiedVia": false,
+          "reason": false,
+          "region": false
+        }
+      },
+      "Guard_Decision_Escalate": {
+        "position": {
+          "x": 3080,
+          "y": 260
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "ae337e90-3fb3-472f-a196-b4e79a582702",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "true"
+          },
+          {
+            "id": "f0b3600a-8132-43a7-9933-a710114e7219",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "false"
+          }
+        ]
+      },
+      "Medcom_Transfer": {
+        "position": {
+          "x": 3640,
+          "y": 2080
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "hr_Transfer": {
+        "position": {
+          "x": 3360,
+          "y": 2080
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "Veeva_transfer": {
+        "position": {
+          "x": 3640,
+          "y": 2600
+        },
+        "isFriendlyName": true,
+        "parameters": {
+          "SSML": {
+            "useDynamic": true
+          }
+        },
+        "useDynamic": true
+      },
+      "FF_Verified_Check": {
+        "position": {
+          "x": 3080,
+          "y": 2600
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "111ffee4-fada-4b67-9a4f-8f92eb4d3055",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Authenticated"
+          }
+        ]
+      },
+      "LiveAgent_Line_Check": {
+        "position": {
+          "x": 3080,
+          "y": 2860
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "e8f3dc5f-3335-4a89-ab72-4b35aac1dab5",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Veeva - Live Agent"
+          },
+          {
+            "id": "4d06f6af-e3cf-43b1-89aa-2f888b701953",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Medcom - Live Agent"
+          }
+        ]
+      },
+      "LATAM_Silent_Check": {
+        "position": {
+          "x": 2800,
+          "y": 0
+        },
+        "isFriendlyName": true,
+        "conditions": [],
+        "conditionMetadata": [
+          {
+            "id": "d44e6d52-1701-4390-82da-fb26f976a8d3",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "LATAM"
+          }
+        ]
+      },
+      "Silent_Route_Check": {
+        "position": {
+          "x": 2520,
+          "y": 0
+        },
+        "isFriendlyName": true,
+        "conditionMetadata": [
+          {
+            "id": "e5bfe2fd-cff1-4a71-94f3-49df4f4a0d96",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "FieldForce"
+          },
+          {
+            "id": "0276c50f-d4de-4619-beb8-3572475888b9",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Veeva"
+          },
+          {
+            "id": "21b8ad25-78ee-41fd-a2bd-d56426be66f0",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Medcom"
+          },
+          {
+            "id": "7ed5c365-7a69-454b-98e6-0e8eb65ce6ec",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "HR"
+          }
+        ]
+      },
+      "Routing_check": {
+        "position": {
+          "x": 3080,
+          "y": 2079.2
+        },
+        "isFriendlyName": true,
+        "conditionMetadata": [
+          {
+            "id": "78f0013b-7bc9-4837-935c-6d9ebeb135e5",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "HR"
+          },
+          {
+            "id": "d2afedc3-8445-4e55-90bd-186faade02d7",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "FieldForce"
+          },
+          {
+            "id": "388599a3-d73e-4acf-acdd-6a283b5793c8",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Veeva"
+          },
+          {
+            "id": "adeea046-e306-476d-962d-c39819a60efa",
+            "operator": {
+              "name": "Equals",
+              "value": "Equals",
+              "shortDisplay": "="
+            },
+            "value": "Medcom"
+          }
+        ]
+      }
+    },
+    "Annotations": [],
+    "name": "BTSGSD-DEV-JAPAC-Main-IB-Flow",
+    "description": "Main inbound flow for the V2V Connect instance.",
+    "type": "contactFlow",
+    "status": "published",
+    "hash": {}
+  },
+  "Actions": [
+    {
+      "Parameters": {
+        "WisdomAssistantArn": "${ai_assistant_arn}",
+        "OrchestrationAIAgentConfiguration": {
+          "AgentAssistanceAgentVersionArn": "${ai_agent_version_arn}"
+        }
+      },
+      "Identifier": "Connect assistant",
+      "Type": "CreateWisdomSession",
+      "Transitions": {
+        "NextAction": "Connect assistant-KYmgAzQGaG",
+        "Errors": [
+          {
+            "NextAction": "Bot_Outage_Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "WisdomSessionArn": "$.Wisdom.SessionArn"
+      },
+      "Identifier": "Connect assistant-KYmgAzQGaG",
+      "Type": "UpdateContactData",
+      "Transitions": {
+        "NextAction": "Update session data",
+        "Errors": [
+          {
+            "NextAction": "Bot_Outage_Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "TextToSpeechEngine": "connect:agentic",
+        "TextToSpeechVoice": "$.Attributes.amazon_voice"
+      },
+      "Identifier": "Set voice",
+      "Type": "UpdateContactTextToSpeechVoice",
+      "Transitions": {
+        "NextAction": "Set voice-4RvKb6BQLx",
+        "Errors": [
+          {
+            "NextAction": "eb514682-6351-4668-9f25-3491d6698703",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "LanguageCode": "$.Attributes.language_name"
+      },
+      "Identifier": "Set voice-4RvKb6BQLx",
+      "Type": "UpdateContactData",
+      "Transitions": {
+        "NextAction": "eb514682-6351-4668-9f25-3491d6698703",
+        "Errors": [
+          {
+            "NextAction": "eb514682-6351-4668-9f25-3491d6698703",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "Active": "$.External.Active",
+          "Email": "$.External.Email",
+          "FieldForce": "$.External.FieldForce",
+          "FirstName": "$.External.FirstName",
+          "LastName": "$.External.LastName",
+          "PhoneLookupStatus": "Matched",
+          "UPI": "$.External.UPI",
+          "UserId": "$.External.UserId",
+          "UserStatus": "$.External.UserStatus"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "Set_Lookup_Matched",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "Set_Lookup",
+        "Errors": [
+          {
+            "NextAction": "Set_Lookup",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.External.GuardAllowed"
+      },
+      "Identifier": "Guard_Decision_Complete",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Intent_check",
+        "Conditions": [
+          {
+            "NextAction": "Intent_check",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "true"
+              ]
+            }
+          },
+          {
+            "NextAction": "Guard_Recovery_Message",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "false"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Intent_check",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "<speak>$.DataTables.LanguageCheck.Guard_Recovery_Message</speak>",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "Guard_Recovery_Message",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "Guard_Recovery_Disconnect",
+        "Errors": [
+          {
+            "NextAction": "Guard_Recovery_Disconnect",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {},
+      "Identifier": "Guard_Recovery_Disconnect",
+      "Type": "DisconnectParticipant",
+      "Transitions": {}
+    },
+    {
+      "Parameters": {
+        "ContactFlowId": "${survey_flow_arn}"
+      },
+      "Identifier": "Survey FLow",
+      "Type": "TransferToFlow",
+      "Transitions": {
+        "NextAction": "39306ccb-e4ef-4007-b773-1fa9515a9bda",
+        "Errors": [
+          {
+            "NextAction": "39306ccb-e4ef-4007-b773-1fa9515a9bda",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "InvocationTimeLimitSeconds": "8",
+        "InvocationType": "SYNCHRONOUS",
+        "LambdaFunctionARN": "${phone_lookup_lambda_arn}",
+        "LambdaInvocationAttributes": {
+          "caller_ani": "$.CustomerEndpoint.Address"
+        },
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        }
+      },
+      "Identifier": "Phone_Lookup",
+      "Type": "InvokeLambdaFunction",
+      "Transitions": {
+        "NextAction": "Check_PhoneLookupStatus",
+        "Errors": [
+          {
+            "NextAction": "Set_Lookup_Error",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.External.PhoneLookupStatus"
+      },
+      "Identifier": "Check_PhoneLookupStatus",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Set_Lookup_Error",
+        "Conditions": [
+          {
+            "NextAction": "Set_Lookup_Matched",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Matched"
+              ]
+            }
+          },
+          {
+            "NextAction": "Set_Lookup_NotMatched",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "NotMatched"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Set_Lookup_Error",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "agentC": "false"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "bf591c98-43de-4a70-bd8a-2c7e6150d9d3",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "Survey FLow",
+        "Errors": [
+          {
+            "NextAction": "Survey FLow",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.Intent"
+      },
+      "Identifier": "Intent_check",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "bf591c98-43de-4a70-bd8a-2c7e6150d9d3",
+        "Conditions": [
+          {
+            "NextAction": "TechSpot_Handoff",
+            "Condition": {
+              "Operator": "TextContains",
+              "Operands": [
+                "TECHSPOT"
+              ]
+            }
+          },
+          {
+            "NextAction": "39306ccb-e4ef-4007-b773-1fa9515a9bda",
+            "Condition": {
+              "Operator": "TextContains",
+              "Operands": [
+                "Out of Scope"
+              ]
+            }
+          },
+          {
+            "NextAction": "39306ccb-e4ef-4007-b773-1fa9515a9bda",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Patient/Customer - Misroute"
+              ]
+            }
+          },
+          {
+            "NextAction": "Survey FLow",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "TECHSPOT - Live Agent"
+              ]
+            }
+          },
+          {
+            "NextAction": "39306ccb-e4ef-4007-b773-1fa9515a9bda",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Unverified - Verification Failed"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "bf591c98-43de-4a70-bd8a-2c7e6150d9d3",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "$.FlowAttributes.TechSpot_Handoff",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "TechSpot_Handoff",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "39306ccb-e4ef-4007-b773-1fa9515a9bda",
+        "Errors": [
+          {
+            "NextAction": "bf591c98-43de-4a70-bd8a-2c7e6150d9d3",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "OpeningPrompt": "$.FlowAttributes.OpeningPrompt_Not_Matched",
+          "PhoneLookupStatus": "NotMatched"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "Set_Lookup_NotMatched",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "TopLevelBlocker_Message",
+        "Errors": [
+          {
+            "NextAction": "TopLevelBlocker_Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "OpeningPrompt": "$.FlowAttributes.OpeningPrompt"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "Set_Lookup",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "TopLevelBlocker_Message",
+        "Errors": [
+          {
+            "NextAction": "TopLevelBlocker_Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "OpeningPrompt": "$.FlowAttributes.OpeningPrompt_Not_Matched",
+          "PhoneLookupStatus": "Error"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "Set_Lookup_Error",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "TopLevelBlocker_Message",
+        "Errors": [
+          {
+            "NextAction": "TopLevelBlocker_Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "<speak>$.DataTables.LanguageCheck.Verify_Intro_Message</speak>",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "Verify_Intro_Message",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "Phone_Lookup",
+        "Errors": [
+          {
+            "NextAction": "Phone_Lookup",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "$.FlowAttributes.surveyAnnouncement",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "Survey Announcement",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "af225c24-d0bb-4fdd-8174-5052d6736e33",
+        "Errors": [
+          {
+            "NextAction": "af225c24-d0bb-4fdd-8174-5052d6736e33",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "EventHooks": {
+          "CustomerRemaining": "${survey_flow_arn}"
+        }
+      },
+      "Identifier": "4f7483b8-1508-4445-9677-1b53d7398106",
+      "Type": "UpdateContactEventHooks",
+      "Transitions": {
+        "NextAction": "a82cf168-b030-4e48-bb7d-e297b5d56040",
+        "Errors": [
+          {
+            "NextAction": "a82cf168-b030-4e48-bb7d-e297b5d56040",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "agentC": "true"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "af225c24-d0bb-4fdd-8174-5052d6736e33",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "4f7483b8-1508-4445-9677-1b53d7398106",
+        "Errors": [
+          {
+            "NextAction": "4f7483b8-1508-4445-9677-1b53d7398106",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "VoiceBehavior": {
+          "VoiceAnalyticsBehavior": {
+            "AnalyticsLanguages": "$.Attributes.language_name",
+            "AnalyticsModes": [
+              "RealTime",
+              "AutomatedInteraction"
+            ],
+            "ConversationalAnalyticsRedactionConfiguration": {
+              "Enabled": "True",
+              "RedactionMaskMode": "PII",
+              "RedactionResults": "RedactedOnly"
+            },
+            "Enabled": "True",
+            "SentimentConfiguration": {
+              "Enabled": "True"
+            },
+            "SummaryConfiguration": {
+              "SummaryModes": [
+                "PostContact",
+                "AutomatedInteraction"
+              ]
+            }
+          },
+          "VoiceRecordingBehavior": {
+            "IVRRecordingBehavior": "Enabled",
+            "RecordedParticipants": [
+              "Agent",
+              "Customer"
+            ]
+          }
+        }
+      },
+      "Identifier": "dfdc562a-babd-4bcc-a1bb-4ed5697d1281",
+      "Type": "UpdateContactRecordingAndAnalyticsBehavior",
+      "Transitions": {
+        "NextAction": "Set voice",
+        "Errors": [
+          {
+            "NextAction": "Set voice",
+            "ErrorType": "NoMatchingError"
+          },
+          {
+            "NextAction": "Set voice",
+            "ErrorType": "ChannelMismatch"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SkipWhenDTMFBufferEnabled": "false",
+        "Text": "$.DataTables.TLBM.toplevelblocker_message"
+      },
+      "Identifier": "727397f7-9e31-40f0-bfb0-2ff97c539701",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "Connect assistant",
+        "Errors": [
+          {
+            "NextAction": "Connect assistant",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "amazon_voice": "$.DataTables.LangConfig.amazon_voice",
+          "country": "$.DataTables.LangConfig.country",
+          "fieldforce_helpdesk": "$.DataTables.LangConfig.fieldforce_helpdesk",
+          "hr_contact": "$.DataTables.LangConfig.hr_contact",
+          "language": "$.DataTables.LangConfig.language_name",
+          "language_name": "$.DataTables.LangConfig.language_code",
+          "medcom_contact": "$.DataTables.LangConfig.medcom_contact",
+          "region": "$.DataTables.LangConfig.Region",
+          "veeva_contact": "$.DataTables.LangConfig.veeva_contact"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "7710ed3c-0a86-496d-a779-0b6f3b243247",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "dfdc562a-babd-4bcc-a1bb-4ed5697d1281",
+        "Errors": [
+          {
+            "NextAction": "dfdc562a-babd-4bcc-a1bb-4ed5697d1281",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "FlowLoggingBehavior": "Enabled"
+      },
+      "Identifier": "Set logging",
+      "Type": "UpdateFlowLoggingBehavior",
+      "Transitions": {
+        "NextAction": "e3322922-436d-4c83-89d8-af99c4637af0"
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "OriginalContactId": "$.ContactId"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "e3322922-436d-4c83-89d8-af99c4637af0",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "Load lang config",
+        "Errors": [
+          {
+            "NextAction": "Load lang config",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "InvocationTimeLimitSeconds": "8",
+        "InvocationType": "SYNCHRONOUS",
+        "LambdaFunctionARN": "${silence_guard_lambda_arn}",
+        "LambdaInvocationAttributes": {
+          "CallSummary": "$.Attributes.CallSummary",
+          "ContactId": "$.ContactId",
+          "ExpectedTool": "Complete",
+          "Intent": "$.Attributes.Intent",
+          "RoutingIntent": "$.Attributes.RoutingIntent",
+          "Tool": "$.Attributes.Tool",
+          "VerificationStatus": "$.Attributes.VerificationStatus",
+          "VerifiedVia": "$.Attributes.VerifiedVia",
+          "reason": "$.Lex.SessionAttributes.reason",
+          "region": "$.Attributes.region"
+        },
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        }
+      },
+      "Identifier": "Guard_Lambda_Complete",
+      "Type": "InvokeLambdaFunction",
+      "Transitions": {
+        "NextAction": "Guard_Decision_Complete",
+        "Errors": [
+          {
+            "NextAction": "Guard_Decision_Complete",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.region"
+      },
+      "Identifier": "region_check",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Escalate",
+        "Conditions": [
+          {
+            "NextAction": "LATAM_Queue",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "LATAM"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Escalate",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "InvocationTimeLimitSeconds": "8",
+        "InvocationType": "SYNCHRONOUS",
+        "LambdaFunctionARN": "${session_attributes_lambda_arn}",
+        "LambdaInvocationAttributes": {
+          "Active": "$.Attributes.Active",
+          "CallerAni": "$.CustomerEndpoint.Address",
+          "ContactId": "$.ContactId",
+          "Email": "$.Attributes.Email",
+          "FieldForce": "$.Attributes.FieldForce",
+          "FirstName": "$.Attributes.FirstName",
+          "LastName": "$.Attributes.LastName",
+          "PhoneLookupStatus": "$.Attributes.PhoneLookupStatus",
+          "Region": "$.Attributes.region",
+          "UPI": "$.Attributes.UPI",
+          "UserId": "$.Attributes.UserId",
+          "UserStatus": "$.Attributes.UserStatus",
+          "language_name": "$.Attributes.language_name"
+        },
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        }
+      },
+      "Identifier": "Update session data",
+      "Type": "InvokeLambdaFunction",
+      "Transitions": {
+        "NextAction": "Session_Update_Status_Check",
+        "Errors": [
+          {
+            "NextAction": "Bot_Outage_Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.External.status"
+      },
+      "Identifier": "Session_Update_Status_Check",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Bot_Outage_Message",
+        "Conditions": [
+          {
+            "NextAction": "Get customer input-L4Nj72lYly",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "success"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Bot_Outage_Message",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "OpeningPrompt": "Sorry, could you say that again?",
+          "bot_retry": "1"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "Bot_Retry_Set",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "Update session data",
+        "Errors": [
+          {
+            "NextAction": "Bot_Outage_Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.bot_retry"
+      },
+      "Identifier": "Bot_Retry_Check",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Bot_Retry_Set",
+        "Conditions": [
+          {
+            "NextAction": "Bot_Outage_Message",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Bot_Retry_Set",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "$.FlowAttributes.Bot_Outage_Message",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "Bot_Outage_Message",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "Set_Outage_Attributes",
+        "Errors": [
+          {
+            "NextAction": "Set_Outage_Attributes",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "CallSummary": "Bot unavailable - caller transferred without AI triage",
+          "Dialed_Number": "$.SystemEndpoint.Address",
+          "IVR_Prefferred_Language": "$.Attributes.language_name",
+          "Intent": "System - Bot Unavailable",
+          "Tool": "Escalate",
+          "VerificationStatus": "Unauthenticated",
+          "VerifiedVia": "Unverified"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "Set_Outage_Attributes",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+        "Errors": [
+          {
+            "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "DataTableId": "${blocker_table_id}",
+        "Queries": [
+          {
+            "Attributes": [
+              "toplevelblocker_message"
+            ],
+            "PrimaryValues": [
+              {
+                "AttributeName": "system_phonenumber",
+                "Value": "$.SystemEndpoint.Address"
+              }
+            ],
+            "QueryName": "TLBM"
+          }
+        ]
+      },
+      "Identifier": "TopLevelBlocker_Message",
+      "Type": "EvaluateDataTableValues",
+      "Transitions": {
+        "NextAction": "727397f7-9e31-40f0-bfb0-2ff97c539701",
+        "Errors": [
+          {
+            "NextAction": "Global Error Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "DataTableId": "${language_table_id}",
+        "Queries": [
+          {
+            "Attributes": [
+              "language_name",
+              "fieldforce_helpdesk",
+              "amazon_speaking_engine",
+              "veeva_contact",
+              "language_code",
+              "hr_contact",
+              "Region",
+              "country",
+              "amazon_speaking_style",
+              "medcom_contact",
+              "amazon_voice"
+            ],
+            "PrimaryValues": [
+              {
+                "AttributeName": "system_phonenumber",
+                "Value": "$.SystemEndpoint.Address"
+              }
+            ],
+            "QueryName": "LangConfig"
+          }
+        ]
+      },
+      "Identifier": "Load lang config",
+      "Type": "EvaluateDataTableValues",
+      "Transitions": {
+        "NextAction": "7710ed3c-0a86-496d-a779-0b6f3b243247",
+        "Errors": [
+          {
+            "NextAction": "Global Error Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "$.FlowAttributes.FieldForce_Transfer",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "FieldForce_Transfer",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "FieldForce_Helpdesk",
+        "Errors": [
+          {
+            "NextAction": "FieldForce_Helpdesk",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {},
+      "Identifier": "39306ccb-e4ef-4007-b773-1fa9515a9bda",
+      "Type": "DisconnectParticipant",
+      "Transitions": {}
+    },
+    {
+      "Parameters": {
+        "SSML": "$.FlowAttributes.ff_unverified_message",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "ff_unverified_message",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "39306ccb-e4ef-4007-b773-1fa9515a9bda",
+        "Errors": [
+          {
+            "NextAction": "FF_Unverified_Fallback",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SkipWhenDTMFBufferEnabled": "false",
+        "Text": "I'm sorry, as I couldn't verify your identity, I'm not able to help with that on this call. Please call back with your Abbvie UPI available. Thank you for calling the Abbvie Service Desk. Have a nice day. Goodbye."
+      },
+      "Identifier": "FF_Unverified_Fallback",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "39306ccb-e4ef-4007-b773-1fa9515a9bda",
+        "Errors": [
+          {
+            "NextAction": "39306ccb-e4ef-4007-b773-1fa9515a9bda",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "$.FlowAttributes.liveAgent_transfer_message",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "liveAgent_transfer_message",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+        "Errors": [
+          {
+            "NextAction": "LiveAgent_Transfer_Fallback",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SkipWhenDTMFBufferEnabled": "false",
+        "Text": "Thanks - I'll connect you with a live agent who can help with that. Please stay on the line."
+      },
+      "Identifier": "LiveAgent_Transfer_Fallback",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+        "Errors": [
+          {
+            "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "IVR_Prefferred_Language": "$.Attributes.language_name"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "eb9ee292-4f12-4ac6-b1b5-ee5b2bc89634",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "Check contact attributes",
+        "Errors": [
+          {
+            "NextAction": "Check contact attributes",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "IVR_Prefferred_Language": "$.Attributes.Customer_Prefferred_Language"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "41bcd547-33a2-49a2-961d-021ba96452b9",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "Language IVR Preffered",
+        "Errors": [
+          {
+            "NextAction": "Language IVR Preffered",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {},
+      "Identifier": "a82cf168-b030-4e48-bb7d-e297b5d56040",
+      "Type": "TransferContactToQueue",
+      "Transitions": {
+        "NextAction": "79ea98c1-3509-4797-a38c-e61cf55ba247",
+        "Errors": [
+          {
+            "NextAction": "Queue_Unavailable_Message",
+            "ErrorType": "QueueAtCapacity"
+          },
+          {
+            "NextAction": "79ea98c1-3509-4797-a38c-e61cf55ba247",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {},
+      "Identifier": "79ea98c1-3509-4797-a38c-e61cf55ba247",
+      "Type": "DisconnectParticipant",
+      "Transitions": {}
+    },
+    {
+      "Parameters": {
+        "SkipWhenDTMFBufferEnabled": "false",
+        "SSML": "$.FlowAttributes.Queue_Unavailable_Message"
+      },
+      "Identifier": "Queue_Unavailable_Message",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "79ea98c1-3509-4797-a38c-e61cf55ba247",
+        "Errors": [
+          {
+            "NextAction": "79ea98c1-3509-4797-a38c-e61cf55ba247",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "CallerId": {
+          "Name": "MedCome_Helpdesk"
+        },
+        "ContinueFlowExecution": "False",
+        "ThirdPartyConnectionTimeLimitSeconds": "30",
+        "ThirdPartyPhoneNumber": "$.Attributes.medcom_contact"
+      },
+      "Identifier": "MedCom_Helpdesk",
+      "Type": "TransferParticipantToThirdParty",
+      "Transitions": {
+        "NextAction": "playprompt_1",
+        "Errors": [
+          {
+            "NextAction": "playprompt_1",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "CallerId": {
+          "Name": "HR_Query"
+        },
+        "ContinueFlowExecution": "False",
+        "ThirdPartyConnectionTimeLimitSeconds": "30",
+        "ThirdPartyPhoneNumber": "$.Attributes.hr_contact"
+      },
+      "Identifier": "HR_Helpdesk",
+      "Type": "TransferParticipantToThirdParty",
+      "Transitions": {
+        "NextAction": "playprompt_1",
+        "Errors": [
+          {
+            "NextAction": "playprompt_1",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "CallerId": {
+          "Name": "FieldForce_Query"
+        },
+        "ContinueFlowExecution": "False",
+        "ThirdPartyConnectionTimeLimitSeconds": "30",
+        "ThirdPartyPhoneNumber": "$.Attributes.fieldforce_helpdesk"
+      },
+      "Identifier": "FieldForce_Helpdesk",
+      "Type": "TransferParticipantToThirdParty",
+      "Transitions": {
+        "NextAction": "playprompt_1",
+        "Errors": [
+          {
+            "NextAction": "playprompt_1",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "CallerId": {
+          "Name": "Veeva_Helpdesk"
+        },
+        "ContinueFlowExecution": "False",
+        "ThirdPartyConnectionTimeLimitSeconds": "30",
+        "ThirdPartyPhoneNumber": "$.Attributes.veeva_contact"
+      },
+      "Identifier": "Veeva_Helpdesk",
+      "Type": "TransferParticipantToThirdParty",
+      "Transitions": {
+        "NextAction": "playprompt_1",
+        "Errors": [
+          {
+            "NextAction": "playprompt_1",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "EventHooks": {
+          "DefaultAgentUI": "${agent_ui_flow_arn}"
+        }
+      },
+      "Identifier": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+      "Type": "UpdateContactEventHooks",
+      "Transitions": {
+        "NextAction": "region_check",
+        "Errors": [
+          {
+            "NextAction": "region_check",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SkipWhenDTMFBufferEnabled": "false",
+        "SSML": "$.FlowAttributes.playprompt_1"
+      },
+      "Identifier": "playprompt_1",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+        "Errors": [
+          {
+            "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "MetricType": "NumberOfAgentsOnline",
+        "QueueId": "$.Queue.ARN"
+      },
+      "Identifier": "7fba18fc-4f69-445b-9f9d-7a50e1a8ef70",
+      "Type": "CheckMetricData",
+      "Transitions": {
+        "NextAction": "error_message_2",
+        "Conditions": [
+          {
+            "NextAction": "Survey Announcement",
+            "Condition": {
+              "Operator": "NumberGreaterThan",
+              "Operands": [
+                "0"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Survey Announcement",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "error_message_2",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {},
+      "Identifier": "111173fa-7c96-4cb2-b7b0-9c5e97d7109a",
+      "Type": "DisconnectParticipant",
+      "Transitions": {}
+    },
+    {
+      "Parameters": {
+        "SSML": "<speak>$.DataTables.LanguageCheck.Welcome_Greeting</speak>",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "Welcome_Greeting",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "Verify_Intro_Message",
+        "Errors": [
+          {
+            "NextAction": "Verify_Intro_Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "<speak>I'm sorry, we're experiencing a technical issue. Please call back shortly. Thank you for calling the <sub alias=\"Abb-Vee\">AbbVie</sub> Service Desk. Goodbye.</speak>",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "Global Error Message",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "79ea98c1-3509-4797-a38c-e61cf55ba247",
+        "Errors": [
+          {
+            "NextAction": "79ea98c1-3509-4797-a38c-e61cf55ba247",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "FlowAttributes": {
+          "Bot_Outage_Message": {
+            "Value": "<speak>$.DataTables.LanguageCheck.Bot_Outage_Message</speak>"
+          },
+          "FieldForce_Transfer": {
+            "Value": "<speak>$.DataTables.LanguageCheck.FieldForce_Transfer</speak>"
+          },
+          "Medcom_Transfer": {
+            "Value": "<speak>$.DataTables.LanguageCheck.Medcom_Transfer</speak>"
+          },
+          "OpeningPrompt": {
+            "Value": "<speak>$.DataTables.LanguageCheck.OpeningPrompt</speak>"
+          },
+          "OpeningPrompt_Not_Matched": {
+            "Value": "<speak>$.DataTables.LanguageCheck.OpeningPrompt_Not_Matched</speak>"
+          },
+          "TechSpot_Handoff": {
+            "Value": "<speak>$.DataTables.LanguageCheck.TechSpot_Handoff</speak>"
+          },
+          "Veeva_transfer": {
+            "Value": "<speak>$.DataTables.LanguageCheck.Veeva_transfer</speak>"
+          },
+          "ff_unverified_message": {
+            "Value": "<speak>$.DataTables.LanguageCheck.ff_unverified_message</speak>"
+          },
+          "hr_transfer": {
+            "Value": "<speak>$.DataTables.LanguageCheck.hr_Transfer</speak>"
+          },
+          "liveAgent_transfer_message": {
+            "Value": "<speak>$.DataTables.LanguageCheck.liveAgent_transfer_message</speak>"
+          },
+          "surveyAnnouncement": {
+            "Value": "<speak>$.DataTables.LanguageCheck.surveyAnnouncement</speak>"
+          },
+          "Queue_Unavailable_Message": {
+            "Value": "<speak>$.DataTables.LanguageCheck.Queue_Unavailable_Message</speak>"
+          },
+          "playprompt_1": {
+            "Value": "<speak>$.DataTables.LanguageCheck.playprompt_1</speak>"
+          },
+          "error_message_2": {
+            "Value": "<speak>$.DataTables.LanguageCheck.error_message_2</speak>"
+          }
+        }
+      },
+      "Identifier": "4e9fff7e-aba3-4ccb-9c70-94c7a9ff094f",
+      "Type": "UpdateFlowAttributes",
+      "Transitions": {
+        "NextAction": "Welcome_Greeting",
+        "Errors": [
+          {
+            "NextAction": "Welcome_Greeting",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "DataTableId": "${survey_table_id}",
+        "Queries": [
+          {
+            "QueryName": "LanguageCheck",
+            "Attributes": [
+              "liveAgent_transfer_message",
+              "FieldForce_Transfer",
+              "ff_unverified_message",
+              "Medcom_Transfer",
+              "OpeningPrompt_Not_Matched",
+              "TechSpot_Handoff",
+              "OpeningPrompt",
+              "playprompt_1",
+              "surveyAnnouncement",
+              "Bot_Outage_Message",
+              "Queue_Unavailable_Message",
+              "Welcome_Greeting",
+              "Verify_Intro_Message",
+              "error_message_2",
+              "Guard_Recovery_Message",
+              "hr_Transfer",
+              "Veeva_transfer"
+            ],
+            "PrimaryValues": [
+              {
+                "AttributeName": "Language",
+                "Value": "$.Attributes.language_name"
+              }
+            ]
+          }
+        ]
+      },
+      "Identifier": "eb514682-6351-4668-9f25-3491d6698703",
+      "Type": "EvaluateDataTableValues",
+      "Transitions": {
+        "NextAction": "4e9fff7e-aba3-4ccb-9c70-94c7a9ff094f",
+        "Errors": [
+          {
+            "NextAction": "Global Error Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "WisdomAssistantArn": "${ai_assistant_arn}"
+      },
+      "Identifier": "Get customer input-L4Nj72lYly",
+      "Type": "CreateWisdomSession",
+      "Transitions": {
+        "NextAction": "Get customer input-L4Nj72lYly-9EnBazPEpm",
+        "Errors": [
+          {
+            "NextAction": "Bot_Retry_Check",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "WisdomSessionArn": "$.Wisdom.SessionArn"
+      },
+      "Identifier": "Get customer input-L4Nj72lYly-9EnBazPEpm",
+      "Type": "UpdateContactData",
+      "Transitions": {
+        "NextAction": "Get customer input-L4Nj72lYly-tyjBPXF7m4",
+        "Errors": [
+          {
+            "NextAction": "Bot_Retry_Check",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Text": "$.Attributes.OpeningPrompt",
+        "LexV2Bot": {
+          "AliasArn": "${it_support_bot_alias_arn}"
+        },
+        "LexSessionAttributes": {
+          "x-amz-lex:allow-interrupt:*:*": "true",
+          "x-amz-lex:audio:end-timeout-ms:*:*": "1600",
+          "x-amz-lex:audio:locale-override": "$.Attributes.language_name",
+          "x-amz-lex:audio:max-length-ms:*:*": "8000",
+          "x-amz-lex:audio:start-timeout-ms:*:*": "5000",
+          "x-amz-lex:q-in-connect:session-arn": "$.Wisdom.SessionArn",
+          "x-amz-lex:q-in-connect:ai-agent-arn": "${ai_agent_version_arn}"
+        }
+      },
+      "Identifier": "Get customer input-L4Nj72lYly-tyjBPXF7m4",
+      "Type": "ConnectParticipantWithLexBot",
+      "Transitions": {
+        "NextAction": "Bot_Retry_Check",
+        "Errors": [
+          {
+            "NextAction": "1d547c07-9bda-4db4-82f5-fd8675aeec8e",
+            "ErrorType": "NoMatchingCondition"
+          },
+          {
+            "NextAction": "Bot_Retry_Check",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.Customer_Prefferred_Language"
+      },
+      "Identifier": "83ca2800-0a7d-455b-a9ea-d6e7b88f5b90",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "eb9ee292-4f12-4ac6-b1b5-ee5b2bc89634",
+        "Conditions": [
+          {
+            "NextAction": "41bcd547-33a2-49a2-961d-021ba96452b9",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "en-US"
+              ]
+            }
+          },
+          {
+            "NextAction": "41bcd547-33a2-49a2-961d-021ba96452b9",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "es-MX"
+              ]
+            }
+          },
+          {
+            "NextAction": "41bcd547-33a2-49a2-961d-021ba96452b9",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "pt-BR"
+              ]
+            }
+          },
+          {
+            "NextAction": "41bcd547-33a2-49a2-961d-021ba96452b9",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "pt-PT"
+              ]
+            }
+          },
+          {
+            "NextAction": "41bcd547-33a2-49a2-961d-021ba96452b9",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "es-ES"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "eb9ee292-4f12-4ac6-b1b5-ee5b2bc89634",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "CallSummary": "$.Lex.SessionAttributes.CallSummary",
+          "CallerName": "$.Lex.SessionAttributes.CallerName",
+          "Customer_Prefferred_Language": "$.Lex.SessionAttributes.LanguageDetected",
+          "Dialed_Number": "$.SystemEndpoint.Address",
+          "Email": "$.Lex.SessionAttributes.Email",
+          "Intent": "$.Lex.SessionAttributes.Intent",
+          "RoutingIntent": "$.Lex.SessionAttributes.RoutingIntent",
+          "ScreenPopURL": "$.Lex.SessionAttributes.ScreenPopURL",
+          "Tool": "$.Lex.SessionAttributes.Tool",
+          "UPI": "$.Lex.SessionAttributes.UPI",
+          "UserId": "$.Lex.SessionAttributes.UserId",
+          "UserStatus": "$.Lex.SessionAttributes.UserStatus",
+          "VerificationStatus": "$.Lex.SessionAttributes.VerificationStatus",
+          "VerifiedVia": "$.Lex.SessionAttributes.VerifiedVia"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "1d547c07-9bda-4db4-82f5-fd8675aeec8e",
+      "Type": "UpdateContactAttributes",
+      "Transitions": {
+        "NextAction": "83ca2800-0a7d-455b-a9ea-d6e7b88f5b90",
+        "Errors": [
+          {
+            "NextAction": "83ca2800-0a7d-455b-a9ea-d6e7b88f5b90",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "DataTableId": "${survey_table_id}",
+        "Queries": [
+          {
+            "QueryName": "LangCheck",
+            "Attributes": [
+              "liveAgent_transfer_message",
+              "FieldForce_Transfer",
+              "ff_unverified_message",
+              "TechSpot_Handoff",
+              "playprompt_1",
+              "surveyAnnouncement",
+              "Bot_Outage_Message",
+              "Queue_Unavailable_Message",
+              "Veeva_transfer",
+              "Medcom_Transfer",
+              "error_message_2",
+              "hr_Transfer"
+            ],
+            "PrimaryValues": [
+              {
+                "AttributeName": "Language",
+                "Value": "$.Attributes.IVR_Prefferred_Language"
+              }
+            ]
+          }
+        ]
+      },
+      "Identifier": "Language IVR Preffered",
+      "Type": "EvaluateDataTableValues",
+      "Transitions": {
+        "NextAction": "6502b147-d4e1-4c62-9d07-4e78dee64146",
+        "Errors": [
+          {
+            "NextAction": "Global Error Message",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "FlowAttributes": {
+          "FieldForce_Transfer": {
+            "Value": "<speak>$.DataTables.LangCheck.FieldForce_Transfer</speak>"
+          },
+          "Medcom_Transfer": {
+            "Value": "<speak>$.DataTables.LangCheck.Medcom_Transfer</speak>"
+          },
+          "TechSpot_Handoff": {
+            "Value": "<speak>$.DataTables.LangCheck.TechSpot_Handoff</speak>"
+          },
+          "Veeva_transfer": {
+            "Value": "<speak>$.DataTables.LangCheck.Veeva_transfer</speak>"
+          },
+          "ff_unverified_message": {
+            "Value": "<speak>$.DataTables.LangCheck.ff_unverified_message</speak>"
+          },
+          "hr_transfer": {
+            "Value": "<speak>$.DataTables.LangCheck.hr_Transfer</speak>"
+          },
+          "liveAgent_transfer_message": {
+            "Value": "<speak>$.DataTables.LangCheck.liveAgent_transfer_message</speak>"
+          },
+          "surveyAnnouncement": {
+            "Value": "<speak>$.DataTables.LangCheck.surveyAnnouncement</speak>"
+          },
+          "playprompt_1": {
+            "Value": "<speak>$.DataTables.LangCheck.playprompt_1</speak>"
+          },
+          "Bot_Outage_Message": {
+            "Value": "<speak>$.DataTables.LangCheck.Bot_Outage_Message</speak>"
+          },
+          "Queue_Unavailable_Message": {
+            "Value": "<speak>$.DataTables.LangCheck.Queue_Unavailable_Message</speak>"
+          },
+          "error_message_2": {
+            "Value": "<speak>$.DataTables.LangCheck.error_message_2</speak>"
+          }
+        }
+      },
+      "Identifier": "6502b147-d4e1-4c62-9d07-4e78dee64146",
+      "Type": "UpdateFlowAttributes",
+      "Transitions": {
+        "NextAction": "Check contact attributes",
+        "Errors": [
+          {
+            "NextAction": "Check contact attributes",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "QueueId": "${latam_queue_arn}"
+      },
+      "Identifier": "LATAM_Queue",
+      "Type": "UpdateContactTargetQueue",
+      "Transitions": {
+        "NextAction": "1f32821c-5463-4926-88d7-0a26fa37a370",
+        "Errors": [
+          {
+            "NextAction": "error_message_2",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "QueueId": "${us_queue_arn}"
+      },
+      "Identifier": "Escalate",
+      "Type": "UpdateContactTargetQueue",
+      "Transitions": {
+        "NextAction": "1f32821c-5463-4926-88d7-0a26fa37a370",
+        "Errors": [
+          {
+            "NextAction": "error_message_2",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "EventHooks": {
+          "CustomerQueue": "${customer_queue_flow_arn}"
+        }
+      },
+      "Identifier": "dee99da3-87ae-4d65-bec8-807aee8c9d86",
+      "Type": "UpdateContactEventHooks",
+      "Transitions": {
+        "NextAction": "7fba18fc-4f69-445b-9f9d-7a50e1a8ef70",
+        "Errors": [
+          {
+            "NextAction": "error_message_2",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SkipWhenDTMFBufferEnabled": "false",
+        "SSML": "$.FlowAttributes.error_message_2"
+      },
+      "Identifier": "error_message_2",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "111173fa-7c96-4cb2-b7b0-9c5e97d7109a",
+        "Errors": [
+          {
+            "NextAction": "111173fa-7c96-4cb2-b7b0-9c5e97d7109a",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "FlowAttributes": {
+          "Customer_Prefferred_Language": {
+            "Value": "$.Attributes.Customer_Prefferred_Language"
+          },
+          "V2V_agentLanguage": {
+            "Value": "$.DataTables.LangConfig.language_code"
+          },
+          "V2V_customerVoiceId": {
+            "Value": "$.DataTables.LangConfig.amazon_voice"
+          },
+          "V2V_pollyEngine": {
+            "Value": "neural"
+          }
+        }
+      },
+      "Identifier": "1f32821c-5463-4926-88d7-0a26fa37a370",
+      "Type": "UpdateFlowAttributes",
+      "Transitions": {
+        "NextAction": "8b059e81-a794-49b1-983d-47066f6b4189",
+        "Errors": [
+          {
+            "NextAction": "error_message_2",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "InvocationTimeLimitSeconds": "7",
+        "InvocationType": "SYNCHRONOUS",
+        "LambdaFunctionARN": "${queue_metrics_lambda_arn}",
+        "LambdaInvocationAttributes": {
+          "invocationType": "putQueue"
+        },
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        }
+      },
+      "Identifier": "8b059e81-a794-49b1-983d-47066f6b4189",
+      "Type": "InvokeLambdaFunction",
+      "Transitions": {
+        "NextAction": "dee99da3-87ae-4d65-bec8-807aee8c9d86",
+        "Errors": [
+          {
+            "NextAction": "error_message_2",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "<speak>$.DataTables.LanguageCheck.Bot_Outage_Message</speak>",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "Tech_Failure_Message",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+        "Errors": [
+          {
+            "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.Tool"
+      },
+      "Identifier": "Check contact attributes",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Bot_Retry_Check",
+        "Conditions": [
+          {
+            "NextAction": "Tech_Failure_Check",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Escalate"
+              ]
+            }
+          },
+          {
+            "NextAction": "Guard_Lambda_Complete",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Complete"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Bot_Retry_Check",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.Intent"
+      },
+      "Identifier": "Tech_Failure_Check",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Silent_Route_Check",
+        "Conditions": [
+          {
+            "NextAction": "Tech_Failure_Message",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Unverified - Lookup Error"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Silent_Route_Check",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "InvocationTimeLimitSeconds": "8",
+        "InvocationType": "SYNCHRONOUS",
+        "LambdaFunctionARN": "${silence_guard_lambda_arn}",
+        "LambdaInvocationAttributes": {
+          "CallSummary": "$.Attributes.CallSummary",
+          "ContactId": "$.ContactId",
+          "ExpectedTool": "Escalate",
+          "Intent": "$.Attributes.Intent",
+          "RoutingIntent": "$.Attributes.RoutingIntent",
+          "Tool": "$.Attributes.Tool",
+          "VerificationStatus": "$.Attributes.VerificationStatus",
+          "VerifiedVia": "$.Attributes.VerifiedVia",
+          "reason": "$.Lex.SessionAttributes.reason",
+          "region": "$.Attributes.region"
+        },
+        "ResponseValidation": {
+          "ResponseType": "STRING_MAP"
+        }
+      },
+      "Identifier": "Guard_Lambda_Escalate",
+      "Type": "InvokeLambdaFunction",
+      "Transitions": {
+        "NextAction": "Guard_Decision_Escalate",
+        "Errors": [
+          {
+            "NextAction": "Guard_Decision_Escalate",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.External.GuardAllowed"
+      },
+      "Identifier": "Guard_Decision_Escalate",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Routing_check",
+        "Conditions": [
+          {
+            "NextAction": "Routing_check",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "true"
+              ]
+            }
+          },
+          {
+            "NextAction": "Guard_Recovery_Message",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "false"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Routing_check",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "$.FlowAttributes.Medcom_Transfer",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "Medcom_Transfer",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "MedCom_Helpdesk",
+        "Errors": [
+          {
+            "NextAction": "MedCom_Helpdesk",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "$.FlowAttributes.hr_transfer",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "hr_Transfer",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "HR_Helpdesk",
+        "Errors": [
+          {
+            "NextAction": "HR_Helpdesk",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "SSML": "$.FlowAttributes.Veeva_transfer",
+        "SkipWhenDTMFBufferEnabled": "false"
+      },
+      "Identifier": "Veeva_transfer",
+      "Type": "MessageParticipant",
+      "Transitions": {
+        "NextAction": "Veeva_Helpdesk",
+        "Errors": [
+          {
+            "NextAction": "Veeva_Helpdesk",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.VerificationStatus"
+      },
+      "Identifier": "FF_Verified_Check",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "ff_unverified_message",
+        "Conditions": [
+          {
+            "NextAction": "FieldForce_Transfer",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Authenticated"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "ff_unverified_message",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.Intent"
+      },
+      "Identifier": "LiveAgent_Line_Check",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+        "Conditions": [
+          {
+            "NextAction": "liveAgent_transfer_message",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Veeva - Live Agent"
+              ]
+            }
+          },
+          {
+            "NextAction": "liveAgent_transfer_message",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Medcom - Live Agent"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "2eca3a18-cc11-4ef6-a547-7afbe49e5031",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.region"
+      },
+      "Identifier": "LATAM_Silent_Check",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Guard_Lambda_Escalate",
+        "Conditions": [
+          {
+            "NextAction": "Routing_check",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "LATAM"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Guard_Lambda_Escalate",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.RoutingIntent"
+      },
+      "Identifier": "Silent_Route_Check",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Guard_Lambda_Escalate",
+        "Conditions": [
+          {
+            "NextAction": "Routing_check",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "FieldForce"
+              ]
+            }
+          },
+          {
+            "NextAction": "LATAM_Silent_Check",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Veeva"
+              ]
+            }
+          },
+          {
+            "NextAction": "LATAM_Silent_Check",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Medcom"
+              ]
+            }
+          },
+          {
+            "NextAction": "Routing_check",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "HR"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Guard_Lambda_Escalate",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.RoutingIntent"
+      },
+      "Identifier": "Routing_check",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "LiveAgent_Line_Check",
+        "Conditions": [
+          {
+            "NextAction": "hr_Transfer",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "HR"
+              ]
+            }
+          },
+          {
+            "NextAction": "FF_Verified_Check",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "FieldForce"
+              ]
+            }
+          },
+          {
+            "NextAction": "Veeva_transfer",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Veeva"
+              ]
+            }
+          },
+          {
+            "NextAction": "Medcom_Transfer",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "Medcom"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "LiveAgent_Line_Check",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    }
+  ]
+}
