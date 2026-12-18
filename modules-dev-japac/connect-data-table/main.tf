@@ -1,7 +1,5 @@
-# Prod copy of v2v_modules/connect-data-table. Only the names in
-# assets/<profile>/config.json differ (BTSGSD-V2V-US- -> BTSGSD-DEV-JAPAC-).
-# The "prompt" profile template is about 58 KB, over CloudFormation's
-# 51,200-byte inline limit, so it is uploaded to template_bucket first.
+# The JAPAC prompt profile uploads the generated template to S3 to avoid
+# CloudFormation's inline template size limit.
 # TODO: assets/customer-number/data.csv still holds the dev phone numbers.
 locals {
   config = jsondecode(
@@ -44,7 +42,7 @@ locals {
             "<break time = ‘0.2s’/>",
             "<break time=\"0.2s\"/>"
           ),
-          # A decimal comma is not a valid SSML time (es-ES, pt-PT rows).
+          # A decimal comma is not a valid SSML time.
           "<break time = '0,2 s'/>",
           "<break time=\"0.2s\"/>"
         )
@@ -201,10 +199,8 @@ resource "aws_cloudformation_stack" "this" {
 
   tags = var.tags
 
-  # The records are created one at a time (DependsOn chain), so a stack takes
-  # about 30 minutes in eu-central-1: the 30-minute default timed out
-  # (BTSGSD-DEV-JAPAC-SurveyDataTable, 2026-12-18) while the customer number
-  # stack took 27m42s. Stays under the 180-minute apply job timeout.
+  # Serial record creation can exceed the default 30-minute timeout.
+  # Keep the stack timeout below the 180-minute apply job timeout.
   timeouts {
     create = "100m"
     update = "100m"
@@ -220,13 +216,12 @@ resource "aws_cloudformation_stack" "this" {
       error_message = "The CSV column or record count does not match the table configuration."
     }
 
-    # fr-CA (hyphen, as the flows set the language) since the prod console
-    # change of 2026-12-10; it was fr_CA. Both give record ID RecordfrCA.
+    # Connect uses hyphenated language keys, including a separate en-SG row.
     precondition {
       condition = var.profile != "prompt" ? true : (
-        toset(keys(local.rows)) == toset(["en-US", "es-ES", "es-MX", "fr-CA", "pt-BR", "pt-PT"])
+        toset(keys(local.rows)) == toset(["en-US", "en-SG", "ja-JP", "zh-CN"])
       )
-      error_message = "The prompt CSV must contain en-US, es-ES, es-MX, fr-CA, pt-BR and pt-PT."
+      error_message = "The prompt CSV must contain en-US, en-SG, ja-JP and zh-CN."
     }
   }
 }

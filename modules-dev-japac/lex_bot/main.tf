@@ -50,12 +50,12 @@ resource "aws_lexv2models_bot" "this" {
   depends_on = [aws_iam_role_policy.speech]
 
   lifecycle {
-    # Checked here, not in the emea_bot_type validation: alias_configuration
+    # Checked here, not in the japac_bot_type validation: alias_configuration
     # and it_support_configuration already validate against each other, so
     # referring to them there makes a validation cycle.
     precondition {
-      condition     = var.emea_bot_type == null || (var.it_support_configuration == null && var.alias_configuration != null)
-      error_message = "EMEA bots require an alias configuration and no IT Support configuration."
+      condition     = var.japac_bot_type == null || (var.it_support_configuration == null && var.alias_configuration != null)
+      error_message = "JAPAC bots require an alias configuration and no IT Support configuration."
     }
   }
 }

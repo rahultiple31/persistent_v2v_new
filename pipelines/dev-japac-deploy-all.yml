@@ -1,10 +1,10 @@
-# dev-emea: deploy every layer of environments/dev-emea (child modules in
-# modules-dev-emea) in dependency order. Copied from prod-us-deploy-all.yml;
+# dev-japac: deploy every layer of environments/dev-japac (child modules in
+# modules-dev-japac) in dependency order. Copied from prod-us-deploy-all.yml;
 # the run logic is unchanged.
 #
 # One stage per layer. In each stage:
 #   1. Plan    - one parallel job per module (each module has its own state file
-#                terraform-state/dev-emea/eu-central-1/<module>/terraform.tfstate).
+#                terraform-state/dev-japac/ap-southeast-1/<module>/terraform.tfstate).
 #                Each job first runs "terraform init -backend=false" and
 #                "terraform validate" (no AWS access needed), so code errors
 #                show up even when the plan's lookups fail. Then it signs in to
@@ -24,7 +24,7 @@
 # state); a module depends on another when it LOOKS UP by name something the
 # other creates, so the creator must be applied first. Modules in one stage
 # never look each other up. Order and reasons:
-#   (no stage) Connect instance      - the EXISTING instance in eu-central-1
+#   (no stage) Connect instance      - the EXISTING instance in ap-southeast-1
 #                                      (connect_instance_arn in terraform.tfvars);
 #                                      nothing creates it, every module looks it
 #                                      up by ID. module connect_us_east_1 is off.
@@ -71,9 +71,9 @@
 # it depends on) instead of the whole module; it uses the module's state file.
 #
 # Prerequisites outside this pipeline (the plans fail until they exist):
-#   - the existing Connect instance (connect_instance_arn, eu-central-1, SAML
+#   - the existing Connect instance (connect_instance_arn, ap-southeast-1, SAML
 #     identity management: the users have no passwords);
-#   - the VPC and subnets in terraform.tfvars, in eu-central-1;
+#   - the VPC and subnets in terraform.tfvars, in ap-southeast-1;
 #   - (none for the caller ID: layer 6d claims the numbers, layer 7 uses the UK one);
 #   - (none for the hold music: CustomerQueueFlow plays the built-in
 #     CustomerQueue.wav; moh_30sec_prompt_s3_uri = null, no MOH_30SEC prompt);
@@ -104,7 +104,7 @@
 # Azure DevOps subjects normally do not include the branch, so a plan from the
 # feature branch is not blocked by the branch itself.
 
-name: BTSGSD-Dev-EMEA-Deploy-All-$(Date:yyyyMMdd)$(Rev:.r)
+name: BTSGSD-Dev-JAPAC-Deploy-All-$(Date:yyyyMMdd)$(Rev:.r)
 trigger: none
 pr: none
 
@@ -130,7 +130,7 @@ parameters:
   # Override for drift (for example a manual console change): modules listed
   # here may also UPDATE existing resources in place, so the run puts them back
   # to the code. Deletes and replacements are still blocked. Comma-separated
-  # module names as in the layers list (e.g. BTSGSD-DEV-EMEA-SNOW); "all" = every
+  # module names as in the layers list (e.g. BTSGSD-DEV-JAPAC-SNOW); "all" = every
   # module; "none" = off. Each update is still shown as a warning and in the
   # plan the approver reviews.
   - name: allowUpdateModules
@@ -150,7 +150,7 @@ parameters:
     default: all
 
   # Layer order: see "Dependency order" at the top. Every module call in
-  # environments/dev-emea is in exactly one stage, except connect_us_east_1
+  # environments/dev-japac is in exactly one stage, except connect_us_east_1
   # (off: the existing instance is used) and support_agent_tools (data-only,
   # planned with btsgsd_support_agent_tools_access).
   # "job" is the module name made safe for Azure DevOps job names. Optional:
@@ -159,7 +159,7 @@ parameters:
   # Layer 2 is split because the Lambdas need the queueInfo table and
   # reporting bucket (2a), and iam-ctr needs the CTR Lambda roles (2c); layers
   # 6, 10 and 12 are split for the same reason.
-  # The Lambdas (environments/dev-emea/prod_lambda.tf) are created in 2c,
+  # The Lambdas (environments/dev-japac/prod_lambda.tf) are created in 2c,
   # except the six voicemail functions, whose module also creates Connect
   # resources that need the VM queue (7) and PROMPT-DATATABLE (8): stage 8v.
   - name: layers
@@ -190,7 +190,7 @@ parameters:
           - { name: voicemail_storage, job: voicemail_storage }
           - { name: lambda_endpoint_associations, job: lambda_endpoint_associations }
           - { name: lambda_warmup_scheduler_role, job: lambda_warmup_scheduler_role }
-          # Signing profile BTSGSD_DEV_EMEA + code-signing config ("Warn", as in
+          # Signing profile BTSGSD_DEV_JAPAC + code-signing config ("Warn", as in
           # dev). As in dev, the pipeline does not sign the ZIPs.
           - { name: lambda_code_signing, job: lambda_code_signing }
       # 4a runs before the Lambdas: SNOW, ServiceNow_Interaction and
@@ -204,13 +204,13 @@ parameters:
         title: 'Layer 2c - Lambdas: the 10 non-voicemail functions plus the views Lambda, their roles, logs and schedules'
         after: L04a_AI_Domain
         modules:
-          - { name: BTSGSD-DEV-EMEA-SNOW, job: BTSGSD_DEV_EMEA_SNOW }
+          - { name: BTSGSD-DEV-JAPAC-SNOW, job: BTSGSD_DEV_JAPAC_SNOW }
           - { name: silence_guard-prod, job: silence_guard_prod }
-          - { name: BTSGSD-DEV-EMEA-ServiceNow_Interaction, job: BTSGSD_DEV_EMEA_ServiceNow_Interaction }
+          - { name: BTSGSD-DEV-JAPAC-ServiceNow_Interaction, job: BTSGSD_DEV_JAPAC_ServiceNow_Interaction }
           - { name: lex_yesno, job: lex_yesno }
-          - { name: BTSGSD-DEV-EMEA-UpdateSessionAttributes, job: BTSGSD_DEV_EMEA_UpdateSessionAttributes }
+          - { name: BTSGSD-DEV-JAPAC-UpdateSessionAttributes, job: BTSGSD_DEV_JAPAC_UpdateSessionAttributes }
           - { name: conversion_of_queue_metrics, job: conversion_of_queue_metrics }
-          - { name: BTSGSD-DEV-EMEA-Nextthink_Handoff, job: BTSGSD_DEV_EMEA_Nextthink_Handoff }
+          - { name: BTSGSD-DEV-JAPAC-Nextthink_Handoff, job: BTSGSD_DEV_JAPAC_Nextthink_Handoff }
           - { name: lex_queueflow_callback, job: lex_queueflow_callback }
           - { name: lambda-ctr-survey, job: lambda_ctr_survey }
           - { name: lambda-connect-daily-ctr-export, job: lambda_connect_daily_ctr_export }
@@ -344,10 +344,10 @@ parameters:
 variables:
   - name: terraformVersion
     value: '1.10.5'
-  # Region of the state bucket and of the AWS CLI sign-in only. The resources
-  # are deployed to aws_region in terraform.tfvars (eu-central-1, the region of
-  # the existing Connect instance); every helper script passes its own region.
+  # Deploy to Singapore. The shared Terraform state bucket stays in us-east-1.
   - name: awsRegion
+    value: 'ap-southeast-1'
+  - name: backendRegion
     value: 'us-east-1'
   - name: expectedAccountId
     value: '518902362956'
@@ -355,9 +355,9 @@ variables:
     value: 'bts-cloud-terraform-tfstate'
   # State key per module: <backendKeyPrefix>/<module>/terraform.tfstate.
   - name: backendKeyPrefix
-    value: 'terraform-state/dev-emea/eu-central-1'
+    value: 'terraform-state/dev-japac/ap-southeast-1'
   - name: terraformRoot
-    value: 'environments/dev-emea'
+    value: 'environments/dev-japac'
   # AssumeRoleWithWebIdentity DurationSeconds (scripts/aws-oidc.sh). Set at
   # queue time with the awsSessionDurationSeconds parameter (default 3600).
   - name: awsSessionDurationSeconds
@@ -511,6 +511,7 @@ stages:
                         env:
                           TF_IN_AUTOMATION: 'true'
                           TF_DATA_DIR: $(Agent.TempDirectory)/tf-data
+                          TF_VAR_aws_region: $(awsRegion)
                           MODULE_NAME: ${{ module.name }}
                           # module.<name>, or the entry's "target" (one resource of it).
                           TF_TARGET: ${{ coalesce(module.target, format('module.{0}', module.name)) }}
@@ -520,6 +521,7 @@ stages:
                           TF_ROOT: $(terraformRoot)
                           EXPECTED_ACCOUNT_ID: $(expectedAccountId)
                           AWS_REGION: $(awsRegion)
+                          BACKEND_REGION: $(backendRegion)
                           AWS_SESSION_DURATION_SECONDS: $(awsSessionDurationSeconds)
                           AWS_OIDC_ROLE_ARN: $(AWS_DEV_OIDC_ROLE_ARN)
                           SYSTEM_ACCESSTOKEN: $(System.AccessToken)
@@ -561,7 +563,7 @@ stages:
 
                             # First-time (empty) state files are allowed: Terraform starts
                             # an empty state at this key on the first apply.
-                            if aws s3api head-object --bucket "$BACKEND_BUCKET" --key "$BACKEND_KEY" >/dev/null 2>&1; then
+                            if aws s3api head-object --region "$BACKEND_REGION" --bucket "$BACKEND_BUCKET" --key "$BACKEND_KEY" >/dev/null 2>&1; then
                               echo "Existing state: s3://$BACKEND_BUCKET/$BACKEND_KEY"
                             else
                               echo "No state at s3://$BACKEND_BUCKET/$BACKEND_KEY yet: first deployment of $MODULE_NAME."
@@ -571,13 +573,13 @@ stages:
                             terraform -chdir="$TF_ROOT" init -input=false -reconfigure \
                               -backend-config="bucket=$BACKEND_BUCKET" \
                               -backend-config="key=$BACKEND_KEY" \
-                              -backend-config="region=$AWS_REGION" \
+                              -backend-config="region=$BACKEND_REGION" \
                               -backend-config=encrypt=true
 
                             # Data table stacks whose create outlived Terraform's timeout:
                             # CloudFormation keeps creating, Terraform marks the stack
                             # tainted, and the next plan would delete and recreate a
-                            # healthy table (BTSGSD-DEV-EMEA-SurveyDataTable, 2026-12-18).
+                            # healthy table.
                             # Apply runs untaint such a stack once CloudFormation reports
                             # it complete. A stack still in progress stops the job; a
                             # failed one (e.g. ROLLBACK_COMPLETE) stays tainted and is
@@ -824,7 +826,7 @@ stages:
                           - Review
                           - Plan_${{ module.job }}
                         condition: and(eq(dependencies.Review.result, 'Succeeded'), eq(dependencies.Plan_${{ module.job }}.outputs['plan.hasChanges'], 'true'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
-                        environment: dev-emea
+                        environment: dev-japac
                         pool:
                           vmImage: ubuntu-latest
                         # 180: a data table stack can take 100 min to create
@@ -859,6 +861,7 @@ stages:
                                     TF_ROOT: $(terraformRoot)
                                     EXPECTED_ACCOUNT_ID: $(expectedAccountId)
                                     AWS_REGION: $(awsRegion)
+                                    BACKEND_REGION: $(backendRegion)
                                     AWS_SESSION_DURATION_SECONDS: $(awsSessionDurationSeconds)
                                     AWS_OIDC_ROLE_ARN: $(AWS_DEV_OIDC_ROLE_ARN)
                                     SYSTEM_ACCESSTOKEN: $(System.AccessToken)
@@ -910,7 +913,7 @@ stages:
                                       terraform -chdir="$TF_ROOT" init -input=false -reconfigure -lockfile=readonly \
                                         -backend-config="bucket=$BACKEND_BUCKET" \
                                         -backend-config="key=$BACKEND_KEY" \
-                                        -backend-config="region=$AWS_REGION" \
+                                        -backend-config="region=$BACKEND_REGION" \
                                         -backend-config=encrypt=true
 
                                       # Terraform refuses a saved plan whose state changed since

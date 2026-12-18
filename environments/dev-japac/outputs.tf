@@ -23,12 +23,16 @@ output "connect_phone_numbers" {
   value       = try(module.connect_phone_numbers[0].phone_numbers, {})
 }
 
-output "emea_lex_yesno_configuration" {
+output "japac_lex_yesno_configuration" {
   description = "BTSGSD-DEV-JAPAC-yesNo: alias, version, locales, intents and conversation logs."
-  value       = try(module.lex_yesno_bot[0].emea_bot_configuration, null)
+  value       = try(module.lex_yesno_bot[0].japac_bot_configuration, null)
 }
 
-output "emea_lex_customer_queue_configuration" {
+output "japac_lex_customer_queue_configuration" {
   description = "BTSGSD-DEV-JAPAC-customerQueueFlowBot: alias, version, locales, intents and conversation logs."
-  value       = try(module.lex_customer_queue_flow_bot[0].emea_bot_configuration, null)
+  value       = try(module.lex_customer_queue_flow_bot[0].japac_bot_configuration, null)
+}
+
+output "japac_lex_locale_map" {
+  value = local.japac_lex_locale_map
 }

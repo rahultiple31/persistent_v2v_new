@@ -1,15 +1,13 @@
 locals {
-  # EMEA bots publish and enable all seven EMEA locales.
-  published_alias_locales = var.emea_bot_type != null ? var.locale_ids : setintersection(
+  # Publish all configured JAPAC locales together.
+  published_alias_locales = var.japac_bot_type != null ? var.locale_ids : setintersection(
     var.locale_ids,
     toset(["en_US", "es_419", "pt_BR", "fr_CA", "es_ES", "pt_PT"])
   )
 
-  # Text conversation logs on the alias. Prod sets alias_text_logs_enabled =
-  # true for its child-directed bots (logs set in the console, 2026-12-10).
-  alias_text_logs = var.alias_configuration != null && coalesce(var.alias_text_logs_enabled, !var.child_directed)
+  alias_text_logs = var.alias_configuration != null && !var.child_directed && coalesce(var.alias_text_logs_enabled, true)
 
-  is_customer_queue_bot = var.publish_customer_queue_version || var.emea_bot_type == "customerQueueFlowBot"
+  is_customer_queue_bot = var.publish_customer_queue_version || var.japac_bot_type == "customerQueueFlowBot"
 }
 
 resource "aws_iam_role_policy" "alias_text_logs" {

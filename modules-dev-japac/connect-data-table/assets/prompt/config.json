@@ -11,5 +11,5 @@
   "hashed_record_ids": false,
   "use_s3": true,
   "expected_columns": 51,
-  "expected_rows": 6
+  "expected_rows": 4
 }

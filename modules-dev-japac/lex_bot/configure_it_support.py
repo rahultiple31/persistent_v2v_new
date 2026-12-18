@@ -40,17 +40,7 @@ LOCALE_SETTING_KEYS = (
     "customInferenceConfiguration",
 )
 
-# Locales added after go-live (fr_CA, then es_ES and pt_PT, then the EMEA
-# locales en_GB, nl_NL, de_DE, fr_FR and it_IT): the Q in Connect intent
-# returns the Q response, and the custom intents that exist only for the
-# other bots are removed.
-Q_RESPONSE_LOCALES = {
-    "fr_CA", "es_ES", "pt_PT",
-    "en_GB", "nl_NL", "de_DE", "fr_FR", "it_IT",
-}
-
-# This bot gets high noise tolerance and speaker diarization on every locale
-# (dev-japac: all seven EMEA locales; previously English en_US only).
+IT_SUPPORT_LOCALES = ("en_US", "en_SG", "ja_JP", "zh_CN")
 IT_SUPPORT_BOT_NAME = "BTSGSD-DEV-JAPAC-IT-Support_Agent"
 
 # Lex runs at most 5 bot locale builds at a time per account (quota
@@ -66,10 +56,10 @@ def aws_retryable(operation, error):
     return operation[:1] == ("build-bot-locale",) and "(ServiceQuotaExceededException)" in error
 
 
-def aws(service, *operation, **payload):
+def aws(service, *operation, region=REGION, **payload):
     command = [
         "aws", service, *operation,
-        "--region", REGION, "--output", "json", "--no-cli-pager",
+        "--region", region, "--output", "json", "--no-cli-pager",
         "--cli-input-json", json.dumps(payload),
     ]
     deadline = time.monotonic() + AWS_RETRY_SECONDS
@@ -257,11 +247,11 @@ def show(bot_id, locales):
         }, indent=1))
 
 
-def q_in_connect_signature(locale):
+def q_in_connect_signature(locale, region=REGION):
     request = {"localeId": locale}
 
     while True:
-        response = aws("lexv2-models", "list-built-in-intents", **request)
+        response = aws("lexv2-models", "list-built-in-intents", region=region, **request)
 
         for intent in response.get("builtInIntentSummaries", []):
             signature = intent["intentSignature"]
@@ -275,9 +265,17 @@ def q_in_connect_signature(locale):
 
     raise RuntimeError(
         "Amazon Q in Connect built-in intent was not returned "
-        f"for locale {locale} in {REGION}. "
+        f"for locale {locale} in {region}. "
         "Confirm its availability before creating the intent."
     )
+
+
+def check_locales(query):
+    """Return the supported Q signatures for Terraform without changing the bot."""
+    return {
+        locale: q_in_connect_signature(locale, query["region"])
+        for locale in json.loads(query["locales"])
+    }
 
 
 def main():
@@ -296,7 +294,8 @@ def main():
     if not bot["dataPrivacy"]["childDirected"]:
         raise RuntimeError("Set child_directed=true in module.lex_bot first")
 
-    # Validate every requested locale before changing any intents.
+    # Validate again at apply time in case service availability changed after plan.
+    japac_it_support = set(config["locales"]) == set(IT_SUPPORT_LOCALES)
     q_signatures = {
         locale: q_in_connect_signature(locale)
         for locale in config["locales"]
@@ -338,7 +337,7 @@ def main():
                 "dialogCodeHook": {"enabled": False},
                 "fulfillmentCodeHook": {"active": True, "enabled": False},
             }
-            if locale in Q_RESPONSE_LOCALES and intent["intentName"] == "AmazonQinConnect":
+            if (japac_it_support or locale == "fr_CA") and intent["intentName"] == "AmazonQinConnect":
                 payload["fulfillmentCodeHook"]["postFulfillmentStatusSpecification"] = {
                     "successResponse": {
                         "messageGroups": [{"message": {"plainTextMessage": {
@@ -352,7 +351,8 @@ def main():
             else:
                 aws("lexv2-models", "create-intent", **payload)
 
-        if locale in Q_RESPONSE_LOCALES:
+        # Legacy French Canadian cleanup never applies to JAPAC locales.
+        if locale == "fr_CA":
             for name in ("voicemail", "virtualQueue", "repeat"):
                 if name in intents:
                     aws("lexv2-models", "delete-intent", **scope, intentId=intents[name])
@@ -487,8 +487,11 @@ def main():
         "botAliasArn": alias_arn,
     }, indent=2))
 
+
 if __name__ == "__main__":
-    if len(sys.argv) > 2 and sys.argv[1] == "--show":
-        show(sys.argv[2], sys.argv[3:] or ["en_GB", "es_ES", "pt_PT", "nl_NL", "de_DE", "fr_FR", "it_IT"])
+    if sys.argv[1:] == ["--check-locales"]:
+        print(json.dumps(check_locales(json.load(sys.stdin))))
+    elif len(sys.argv) > 2 and sys.argv[1] == "--show":
+        show(sys.argv[2], sys.argv[3:] or IT_SUPPORT_LOCALES)
     else:
         main()

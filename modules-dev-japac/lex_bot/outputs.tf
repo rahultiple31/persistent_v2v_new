@@ -27,15 +27,15 @@ output "locale_ids" {
 }
 
 output "published_bot_version" {
-  description = "AWS-assigned published Lex bot version (EMEA bots: the alias version)."
-  value = var.emea_bot_type != null ? (
+  description = "AWS-assigned published Lex bot version (JAPAC bots: the alias version)."
+  value = var.japac_bot_type != null ? (
     try(aws_lexv2models_bot_version.alias_text_logs[0].bot_version, null)
   ) : try(aws_lexv2models_bot_version.yesno_version_1[0].bot_version, null)
 }
 
-output "emea_bot_configuration" {
-  description = "EMEA Lex bot alias, version, locales, intent utterance counts and conversation logs (null when emea_bot_type is null)."
-  value = var.emea_bot_type == null ? null : {
+output "japac_bot_configuration" {
+  description = "JAPAC Lex bot alias, version, locales, intent utterance counts and conversation logs (null when japac_bot_type is null)."
+  value = var.japac_bot_type == null ? null : {
     bot_name   = var.bot_name
     bot_id     = aws_lexv2models_bot.this.id
     alias_name = var.alias_configuration.name
@@ -44,8 +44,10 @@ output "emea_bot_configuration" {
     version    = aws_lexv2models_bot_version.alias_text_logs[0].bot_version
     locales    = sort(tolist(var.locale_ids))
 
+    sample_utterances = local.japac_selected_intents
+
     intents = {
-      for locale, intents in local.emea_selected_intents :
+      for locale, intents in local.japac_selected_intents :
       locale => merge(
         { for intent, utterances in intents : intent => length(utterances) },
         { FallbackIntent = 0 }
@@ -53,15 +55,15 @@ output "emea_bot_configuration" {
     }
 
     total_utterances = sum([
-      for locale, intents in local.emea_selected_intents :
+      for locale, intents in local.japac_selected_intents :
       sum([for intent, utterances in intents : length(utterances)])
     ])
 
     conversation_logs = {
       text_enabled  = local.alias_text_logs
       audio_enabled = false
-      log_group_arn = var.alias_configuration.text_log_group_arn
-      log_prefix    = var.alias_configuration.name
+      log_group_arn = local.alias_text_logs ? var.alias_configuration.text_log_group_arn : null
+      log_prefix    = local.alias_text_logs ? var.alias_configuration.name : null
     }
   }
 }

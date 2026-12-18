@@ -1,6 +1,6 @@
 # Layer 2: foundation (PROD_US_SCOPE.md section 3).
 # Each module block is one pipeline choice with its own state file:
-#   terraform-state/dev-japac/eu-central-1/<module name>/terraform.tfstate
+#   terraform-state/dev-japac/ap-southeast-1/<module name>/terraform.tfstate
 # Stage 2a has no dependencies; stage 2b (iam-ctr) needs the reporting bucket.
 
 data "aws_kms_alias" "queue_info" {

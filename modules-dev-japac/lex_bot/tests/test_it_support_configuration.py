@@ -229,8 +229,9 @@ class ItSupportConfigurationTests(unittest.TestCase):
             )
             self.assertLess(update_position, build_position)
 
-    def test_emea_locales_return_q_response_and_get_speech_settings(self):
-        locales = ["en_GB", "es_ES", "pt_PT", "nl_NL", "de_DE", "fr_FR", "it_IT"]
+    def test_japac_locales_return_q_response_and_get_speech_settings(self):
+        locales = ["en_US", "en_SG", "ja_JP", "zh_CN"]
+        self.assertEqual(set(CONFIGURE.IT_SUPPORT_LOCALES), set(locales))
         fake = FakeAws()
         for locale in locales:
             fake.locale_settings[locale] = dict(fake.locale_settings["en_US"])
@@ -241,6 +242,8 @@ class ItSupportConfigurationTests(unittest.TestCase):
         created = fake.payloads("create-intent")
         q_intents = {p["localeId"]: p for p in created if p["intentName"] == "AmazonQinConnect"}
         self.assertEqual(set(q_intents), set(locales))
+        self.assertEqual(fake.payloads("delete-intent"), [])
+        self.assertEqual({p["intentName"] for p in created}, {"AmazonQinConnect"})
         for payload in q_intents.values():
             response = payload["fulfillmentCodeHook"]["postFulfillmentStatusSpecification"]["successResponse"]
             self.assertEqual(
@@ -251,6 +254,7 @@ class ItSupportConfigurationTests(unittest.TestCase):
         self.assertEqual([p for p in created if p["intentName"] == "TransferToAgent"], [])
         fallbacks = fake.payloads("update-intent")
         self.assertEqual({p["localeId"] for p in fallbacks}, set(locales))
+        self.assertTrue(all(p["parentIntentSignature"] == "AMAZON.FallbackIntent" for p in fallbacks))
         self.assertTrue(all(p["intentId"] == "FALLBCKINT" for p in fallbacks))
         updates = {p["localeId"]: p for p in fake.payloads("update-bot-locale")}
         self.assertEqual(set(updates), set(locales))
@@ -360,6 +364,23 @@ class ItSupportConfigurationTests(unittest.TestCase):
         ]
         self.assertEqual(checked_locales, CONFIG["locales"])
 
+    def test_plan_checks_q_support_in_target_region_without_mutations(self):
+        fake = FakeAws()
+        locales = ["en_US", "en_SG", "ja_JP", "zh_CN"]
+        query = {"region": "ap-southeast-1", "locales": json.dumps(locales)}
+        for locale in locales:
+            fake.built_in_pages[locale] = fake.built_in_pages["en_US"]
+        with mock.patch.object(CONFIGURE, "aws", fake):
+            self.assertEqual(CONFIGURE.check_locales(query), {
+                locale: "AMAZON.QInConnectIntent" for locale in locales
+            })
+            fake.built_in_pages["en_SG"] = [{"builtInIntentSummaries": []}]
+            with self.assertRaisesRegex(RuntimeError, "en_SG in ap-southeast-1"):
+                CONFIGURE.check_locales(query)
+        for _, operation, request in fake.calls:
+            self.assertEqual(operation, ("list-built-in-intents",))
+            self.assertEqual(request["region"], query["region"])
+
     def test_builtin_lookup_follows_pagination(self):
         fake = FakeAws()
         fake.built_in_pages["en_US"] = [
@@ -372,8 +393,8 @@ class ItSupportConfigurationTests(unittest.TestCase):
         self.run_configuration(fake)
         requests = [p for p in fake.payloads("list-built-in-intents") if p["localeId"] == "en_US"]
         self.assertEqual(requests, [
-            {"localeId": "en_US"},
-            {"localeId": "en_US", "nextToken": "1"},
+            {"localeId": "en_US", "region": CONFIGURE.REGION},
+            {"localeId": "en_US", "region": CONFIGURE.REGION, "nextToken": "1"},
         ])
         q_intent = next(
             p for p in fake.payloads("create-intent")

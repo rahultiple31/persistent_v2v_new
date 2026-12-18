@@ -6,7 +6,7 @@
 # TODO: every CSV below still holds the DEV phone numbers; replace them with the
 # prod numbers before the first apply (prod phone numbers are added later).
 
-# The prompt table template (~58 KB) is over CloudFormation's inline limit, so
+# The JAPAC prompt table template exceeds CloudFormation's inline limit, so
 # it is uploaded to the reporting bucket (layer 2a) first. TODO: confirm this
 # bucket is acceptable for CloudFormation templates.
 module "prompt_data_table" {

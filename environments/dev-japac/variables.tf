@@ -1,13 +1,13 @@
 variable "aws_region" {
-  description = "AWS region for the dev-japac Connect deployment: the region of the existing Connect instance."
+  description = "AWS Region for the dev-japac Connect instance in Singapore."
   type        = string
-  default     = "eu-central-1"
+  default     = "ap-southeast-1"
 
   # Connect queues, flows, users, Lex bots, Lambdas and Q in Connect must be in
   # the same region as the instance they are attached to.
   validation {
-    condition     = var.aws_region == "eu-central-1"
-    error_message = "The dev-japac deployment must use eu-central-1 (the region of the existing Connect instance)."
+    condition     = var.aws_region == "ap-southeast-1"
+    error_message = "The dev-japac deployment must use Singapore (ap-southeast-1)."
   }
 }
 
@@ -107,6 +107,6 @@ variable "app_name" {
   description = "Application name used for tags."
   type        = string
 
-  # Application tag of the dev-japac Connect deployment (terraform.tfvars sets the same value).
-  default = "btsgsd-dev-japac-eu-central-1"
+  # Application tag for the dev-japac Connect deployment.
+  default = "btsgsd-dev-japac-ap-southeast-1"
 }
