@@ -28,16 +28,38 @@ data "external" "outbound_caller_id_number" {
   }
 }
 
+# Outbound caller ID from a number claimed in layer 6d (connect_phone_numbers),
+# found by its country, type and description. Used only when neither
+# outbound_caller_id_number_id nor outbound_caller_id_phone_number is set.
+data "external" "outbound_caller_id_claimed_number" {
+  count   = var.outbound_caller_id_number_id == null && var.outbound_caller_id_phone_number == null && var.outbound_caller_id_claimed_number != null ? 1 : 0
+  program = [var.python_executable, abspath("${path.module}/../../scripts/resolve-connect-claimed-phone-number.py")]
+  query = {
+    instance_id       = local.prod_instance_id
+    region            = var.aws_region
+    country_code      = local.outbound_caller_id_claim.country_code
+    phone_number_type = local.outbound_caller_id_claim.type
+    description       = local.outbound_caller_id_claim.description
+  }
+}
+
 locals {
+  # The connect_phone_numbers entry chosen as caller ID (null when none).
+  outbound_caller_id_claim = try(var.connect_phone_numbers[var.outbound_caller_id_claimed_number], null)
+
   outbound_caller_id_number_id = (
     var.outbound_caller_id_number_id != null
     ? var.outbound_caller_id_number_id
-    : try(data.external.outbound_caller_id_number[0].result.phone_number_id, null)
+    : try(
+      data.external.outbound_caller_id_number[0].result.phone_number_id,
+      data.external.outbound_caller_id_claimed_number[0].result.phone_number_id,
+      null
+    )
   )
 }
 
 module "connect_resources" {
-  source = "../../modules-prod/connect-resources"
+  source = "../../modules-dev-emea/connect-resources"
 
   providers = {
     aws   = aws.us_east_1
@@ -47,7 +69,10 @@ module "connect_resources" {
   instance_id  = local.prod_instance_id
   instance_arn = local.prod_instance_arn
   name_prefix  = "BTSGSD-PROD"
-  tags         = local.prod_tags
+  # US queues/agent RP: BTSGSD-DEV-EMEA-MAIN/OUT/VM-QUEUE, BTSGSD-DEV-EMEA-AGENT-RP
+  # (the names the flows, voicemail and monitoring look up).
+  us_name_prefix = local.prod_name_prefix
+  tags           = local.prod_tags
 
   # Outbound caller ID and whisper flow are set on the OUT queues only.
   outbound_caller_id_number_id = local.outbound_caller_id_number_id
@@ -63,7 +88,11 @@ module "connect_resources" {
   create_quick_connects = var.d6_quick_connects_enabled
   phone_quick_connects  = var.quick_connect_phone_numbers
 
-  # D4
+  # D4: only the users Terraform creates; connect_users_existing already
+  # existed in the instance and are left alone.
   create_users = var.d4_users_enabled
-  users        = var.connect_users
+  users = {
+    for name, user in var.connect_users : name => user
+    if !contains(var.connect_users_existing, name)
+  }
 }

@@ -48,7 +48,7 @@ variable "connect_instance_alias" {
 variable "environment_variables" {
   type = map(string)
   default = {
-    S3_BUCKET         = "btsgsd-prod-us-connect-reporting-bucket"
+    S3_BUCKET         = "btsgsd-dev-emea-connect-reporting-bucket"
     BUSINESS_TIMEZONE = "EST"
     S3_PREFIX         = "daily/survey/NORAM"
     LOG_LEVEL         = "INFO"

@@ -3,8 +3,8 @@
   "StartAction": "Turn on logging",
   "Metadata": {
     "entryPointPosition": {
-      "x": -777.6,
-      "y": 56
+      "x": -1123.2,
+      "y": 128
     },
     "ActionMetadata": {
       "End flow": {
@@ -21,6 +21,34 @@
         },
         "isFriendlyName": true
       },
+      "Set preferred agent": {
+        "position": {
+          "x": 627.2,
+          "y": -79.2
+        },
+        "isFriendlyName": true
+      },
+      "Turn on logging": {
+        "position": {
+          "x": -916,
+          "y": 69.6
+        },
+        "isFriendlyName": true
+      },
+      "126c4d7b-61fe-4442-9f78-8a27abb731ad": {
+        "position": {
+          "x": -640,
+          "y": 53.6
+        },
+        "parameters": {
+          "EventHooks": {
+            "DefaultAgentUI": {
+              "displayName": "__GUIDED_TASK_FLOW_NAME__",
+              "useSetEventHook": true
+            }
+          }
+        }
+      },
       "Check for Agent routing": {
         "position": {
           "x": 388.8,
@@ -30,7 +58,7 @@
         "conditions": [],
         "conditionMetadata": [
           {
-            "id": "2c6f764d-1acd-48d7-9274-73d3aaf98fc8",
+            "id": "477c8fd1-a862-405e-935a-3178e0ecfe24",
             "operator": {
               "name": "Equals",
               "value": "Equals",
@@ -40,17 +68,10 @@
           }
         ]
       },
-      "Set preferred agent": {
-        "position": {
-          "x": 627.2,
-          "y": -79.2
-        },
-        "isFriendlyName": true
-      },
       "Set the target queue": {
         "position": {
-          "x": 164,
-          "y": 24
+          "x": 133.6,
+          "y": 42.4
         },
         "isFriendlyName": true,
         "parameters": {
@@ -62,8 +83,8 @@
       },
       "6a435cc2-c524-4a01-b10a-defa584508c2": {
         "position": {
-          "x": -123.2,
-          "y": 14.4
+          "x": -375.2,
+          "y": 50.4
         },
         "parameters": {
           "EventHooks": {
@@ -78,29 +99,30 @@
         },
         "customerOrAgent": true
       },
-      "Turn on logging": {
+      "5f028e4f-f47e-4136-9850-8595ac41d5fd": {
         "position": {
-          "x": -624.8,
-          "y": 28.8
-        },
-        "isFriendlyName": true
-      },
-      "126c4d7b-61fe-4442-9f78-8a27abb731ad": {
-        "position": {
-          "x": -395.2,
-          "y": 10.4
+          "x": -109.6,
+          "y": 44
         },
         "parameters": {
           "EventHooks": {
-            "DefaultAgentUI": {
-              "displayName": "__GUIDED_TASK_FLOW_NAME__",
-              "useSetEventHook": true
+            "CustomerRemaining": {
+              "displayName": "Sample disconnect flow"
             }
           }
+        },
+        "contactFlow": {
+          "text": "Sample disconnect flow",
+          "id": "__CUSTOMER_REMAINING_FLOW_ARN__"
         }
       }
     },
-    "Annotations": []
+    "Annotations": [],
+    "name": "BTSGSD-PROD-US-VMX3_Basic_Task_Flow",
+    "description": "Sample basic task flow for voicemail.",
+    "type": "contactFlow",
+    "status": "published",
+    "hash": {}
   },
   "Actions": [
     {
@@ -123,33 +145,6 @@
           {
             "NextAction": "End flow",
             "ErrorType": "NoMatchingError"
-          }
-        ]
-      }
-    },
-    {
-      "Parameters": {
-        "ComparisonValue": "$.Attributes.vmx3_target"
-      },
-      "Identifier": "Check for Agent routing",
-      "Type": "Compare",
-      "Transitions": {
-        "NextAction": "Route voicemail",
-        "Conditions": [
-          {
-            "NextAction": "Set preferred agent",
-            "Condition": {
-              "Operator": "Equals",
-              "Operands": [
-                "agent"
-              ]
-            }
-          }
-        ],
-        "Errors": [
-          {
-            "NextAction": "Route voicemail",
-            "ErrorType": "NoMatchingCondition"
           }
         ]
       }
@@ -189,6 +184,61 @@
     },
     {
       "Parameters": {
+        "FlowLoggingBehavior": "Enabled"
+      },
+      "Identifier": "Turn on logging",
+      "Type": "UpdateFlowLoggingBehavior",
+      "Transitions": {
+        "NextAction": "126c4d7b-61fe-4442-9f78-8a27abb731ad"
+      }
+    },
+    {
+      "Parameters": {
+        "EventHooks": {
+          "DefaultAgentUI": "__GUIDED_TASK_FLOW_ARN__"
+        }
+      },
+      "Identifier": "126c4d7b-61fe-4442-9f78-8a27abb731ad",
+      "Type": "UpdateContactEventHooks",
+      "Transitions": {
+        "NextAction": "6a435cc2-c524-4a01-b10a-defa584508c2",
+        "Errors": [
+          {
+            "NextAction": "6a435cc2-c524-4a01-b10a-defa584508c2",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "ComparisonValue": "$.Attributes.vmx3_target"
+      },
+      "Identifier": "Check for Agent routing",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "Route voicemail",
+        "Conditions": [
+          {
+            "NextAction": "Set preferred agent",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "agent"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "Route voicemail",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
         "QueueId": "$.Attributes.vmx3_queue_arn"
       },
       "Identifier": "Set the target queue",
@@ -212,10 +262,10 @@
       "Identifier": "6a435cc2-c524-4a01-b10a-defa584508c2",
       "Type": "UpdateContactEventHooks",
       "Transitions": {
-        "NextAction": "Set the target queue",
+        "NextAction": "5f028e4f-f47e-4136-9850-8595ac41d5fd",
         "Errors": [
           {
-            "NextAction": "Set the target queue",
+            "NextAction": "5f028e4f-f47e-4136-9850-8595ac41d5fd",
             "ErrorType": "NoMatchingError"
           }
         ]
@@ -223,27 +273,17 @@
     },
     {
       "Parameters": {
-        "FlowLoggingBehavior": "Enabled"
-      },
-      "Identifier": "Turn on logging",
-      "Type": "UpdateFlowLoggingBehavior",
-      "Transitions": {
-        "NextAction": "126c4d7b-61fe-4442-9f78-8a27abb731ad"
-      }
-    },
-    {
-      "Parameters": {
         "EventHooks": {
-          "DefaultAgentUI": "__GUIDED_TASK_FLOW_ARN__"
+          "CustomerRemaining": "__CUSTOMER_REMAINING_FLOW_ARN__"
         }
       },
-      "Identifier": "126c4d7b-61fe-4442-9f78-8a27abb731ad",
+      "Identifier": "5f028e4f-f47e-4136-9850-8595ac41d5fd",
       "Type": "UpdateContactEventHooks",
       "Transitions": {
-        "NextAction": "6a435cc2-c524-4a01-b10a-defa584508c2",
+        "NextAction": "Set the target queue",
         "Errors": [
           {
-            "NextAction": "6a435cc2-c524-4a01-b10a-defa584508c2",
+            "NextAction": "Set the target queue",
             "ErrorType": "NoMatchingError"
           }
         ]

@@ -1,4 +1,4 @@
-# modules-prod/lex_bot/configure_it_support.py
+# modules-dev-emea/lex_bot/configure_it_support.py
 # Requires Python 3 and AWS CLI v2 supporting qInConnectIntentConfiguration,
 # speechDetectionSensitivity and speakerDiarizationSettings.
 # The deployment identity also needs lex:ListBuiltInIntents,
@@ -15,13 +15,16 @@ import hashlib
 import hmac
 import json
 import os
+import random
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
 
-REGION = "us-east-1"
+# Region of the bot (and of the Connect instance). it_support.tf sets
+# AWS_REGION to the provider region; us-east-1 only when it is not set.
+REGION = os.environ.get("AWS_REGION") or "us-east-1"
 LEX_HOST = f"models-v2-lex.{REGION}.amazonaws.com"
 
 # Locale settings UpdateBotLocale replaces; each is sent back as read.
@@ -37,21 +40,55 @@ LOCALE_SETTING_KEYS = (
     "customInferenceConfiguration",
 )
 
-# Locales added after go-live (fr_CA, then es_ES and pt_PT): the Q in Connect
-# intent returns the Q response, and the custom intents that exist only for
-# the other bots are removed.
-Q_RESPONSE_LOCALES = {"fr_CA", "es_ES", "pt_PT"}
+# Locales added after go-live (fr_CA, then es_ES and pt_PT, then the EMEA
+# locales en_GB, nl_NL, de_DE, fr_FR and it_IT): the Q in Connect intent
+# returns the Q response, and the custom intents that exist only for the
+# other bots are removed.
+Q_RESPONSE_LOCALES = {
+    "fr_CA", "es_ES", "pt_PT",
+    "en_GB", "nl_NL", "de_DE", "fr_FR", "it_IT",
+}
+
+# This bot gets high noise tolerance and speaker diarization on every locale
+# (dev-emea: all seven EMEA locales; previously English en_US only).
+IT_SUPPORT_BOT_NAME = "BTSGSD-DEV-EMEA-IT-Support_Agent"
+
+# Lex runs at most 5 bot locale builds at a time per account (quota
+# bot-locale-builds-per-account), shared with the other bots of layer 6 that
+# build in parallel. A build refused for that quota, or a throttled call, waits
+# and is sent again (a refused call did not run).
+AWS_RETRY_SECONDS = 45 * 60
+
+
+def aws_retryable(operation, error):
+    if "(ThrottlingException)" in error or "(TooManyRequestsException)" in error:
+        return True
+    return operation[:1] == ("build-bot-locale",) and "(ServiceQuotaExceededException)" in error
+
 
 def aws(service, *operation, **payload):
     command = [
         "aws", service, *operation,
-        "--region", "us-east-1", "--output", "json", "--no-cli-pager",
+        "--region", REGION, "--output", "json", "--no-cli-pager",
         "--cli-input-json", json.dumps(payload),
     ]
-    result = subprocess.run(command, text=True, capture_output=True)
-    if result.returncode:
-        raise RuntimeError(result.stderr.strip())
-    return json.loads(result.stdout) if result.stdout.strip() else {}
+    deadline = time.monotonic() + AWS_RETRY_SECONDS
+    delay = 15
+    while True:
+        result = subprocess.run(command, text=True, capture_output=True)
+        if not result.returncode:
+            return json.loads(result.stdout) if result.stdout.strip() else {}
+        error = result.stderr.strip()
+        if not aws_retryable(operation, error) or time.monotonic() >= deadline:
+            raise RuntimeError(error)
+        wait = delay + random.uniform(0, delay)
+        print(
+            f"{service} {' '.join(operation)}: Lex limit reached "
+            f"({payload.get('localeId', '')}); retrying in {wait:.0f}s",
+            file=sys.stderr, flush=True,
+        )
+        time.sleep(wait)
+        delay = min(delay * 2, 120)
 
 
 def credentials():
@@ -163,8 +200,8 @@ def desired_locale_settings(config, locale, current):
         }
         settings["speechRecognitionSettings"] = recognition
 
-    # English (en_US) on this bot only; other languages keep their own.
-    if config["bot_name"] == "BTSGSD-DEV-EMEA-IT-Support_Agent" and locale == "en_US":
+    # Every locale of this bot; other bots keep their own.
+    if config["bot_name"] == IT_SUPPORT_BOT_NAME:
         settings["speechDetectionSensitivity"] = "HighNoiseTolerance"
         settings["speakerDiarizationSettings"] = {"enabled": True}
 
@@ -238,7 +275,7 @@ def q_in_connect_signature(locale):
 
     raise RuntimeError(
         "Amazon Q in Connect built-in intent was not returned "
-        f"for locale {locale} in us-east-1. "
+        f"for locale {locale} in {REGION}. "
         "Confirm its availability before creating the intent."
     )
 
@@ -321,12 +358,9 @@ def main():
                     aws("lexv2-models", "delete-intent", **scope, intentId=intents[name])
 
         # Speech settings: speech_recognition on every locale, plus noise
-        # tolerance and speaker diarization on English (en_US) of this bot.
+        # tolerance and speaker diarization on every locale of this bot.
         # All other locale settings are sent back as read.
-        if config.get("speech_recognition") or (
-            config["bot_name"] == "BTSGSD-DEV-EMEA-IT-Support_Agent"
-            and locale == "en_US"
-        ):
+        if config.get("speech_recognition") or config["bot_name"] == IT_SUPPORT_BOT_NAME:
             apply_locale_settings(config, bot_id, locale)
 
         aws("lexv2-models", "build-bot-locale", **scope)
@@ -391,7 +425,7 @@ def main():
         "lexv2-models", "wait", "bot-alias-available",
         botId=bot_id, botAliasId=alias_id,
     )
-    alias_arn = f"arn:aws:lex:us-east-1:{account}:bot-alias/{bot_id}/{alias_id}"
+    alias_arn = f"arn:aws:lex:{REGION}:{account}:bot-alias/{bot_id}/{alias_id}"
     aws(
         "lexv2-models", "tag-resource",
         resourceARN=alias_arn, tags={"AmazonConnectEnabled": "True"},
@@ -399,7 +433,7 @@ def main():
 
     instance_id = config["connect_instance_arn"].rsplit("/", 1)[1]
     statement = {
-        "Sid": f"connect-us-east-1-{instance_id}",
+        "Sid": f"connect-{REGION}-{instance_id}",
         "Effect": "Allow",
         "Principal": {"Service": "connect.amazonaws.com"},
         "Action": [
@@ -455,6 +489,6 @@ def main():
 
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "--show":
-        show(sys.argv[2], sys.argv[3:] or ["en_US", "pt_BR", "es_419", "fr_CA", "es_ES", "pt_PT"])
+        show(sys.argv[2], sys.argv[3:] or ["en_GB", "es_ES", "pt_PT", "nl_NL", "de_DE", "fr_FR", "it_IT"])
     else:
         main()

@@ -1,9 +1,11 @@
 # Prod copy of v2v_modules/cloudwatch_log_group. Creates one or more log
 # groups; Lex conversation logging itself is configured on the bot aliases.
 terraform {
+  required_version = "<= 1.17.3"
   required_providers {
     aws = {
       source = "hashicorp/aws"
+      version = "<= 6.75.0"
     }
   }
 }

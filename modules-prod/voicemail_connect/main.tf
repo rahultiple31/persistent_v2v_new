@@ -10,12 +10,15 @@
 # GuidedTaskPresigner and shows the view.
 
 terraform {
+  required_version = "<= 1.17.3"
   required_providers {
     aws = {
       source = "hashicorp/aws"
+      version = "<= 6.75.0"
     }
     awscc = {
       source = "hashicorp/awscc"
+      version = "<= 1.112.0"
     }
   }
 }
@@ -40,9 +43,10 @@ locals {
   guided_presigner_arn   = data.aws_lambda_function.guided_presigner.arn
 
   task_flow_content = jsonencode(jsondecode(
-    replace(replace(replace(
+    replace(replace(replace(replace(
       file("${local.assets}/VMX3_Basic_Task_Flow.json"),
       "__CUSTOMER_QUEUE_FLOW_ARN__", data.aws_connect_contact_flow.customer_queue.arn),
+      "__CUSTOMER_REMAINING_FLOW_ARN__", data.aws_connect_contact_flow.customer_remaining.arn),
       "__GUIDED_TASK_FLOW_ARN__", aws_connect_contact_flow.guided_task.arn),
       "\"__GUIDED_TASK_FLOW_NAME__\"", jsonencode(local.guided_task_flow_name)
     )
@@ -101,6 +105,12 @@ data "aws_cloudformation_stack" "prompt_data_table" {
 data "aws_connect_contact_flow" "customer_queue" {
   instance_id = local.instance_id
   name        = var.customer_queue_flow_name
+}
+
+# Disconnect flow set as the CustomerRemaining event hook in the task flow.
+data "aws_connect_contact_flow" "customer_remaining" {
+  instance_id = local.instance_id
+  name        = var.customer_remaining_flow_name
 }
 
 # -----------------------------------------------------------------------------
@@ -249,6 +259,12 @@ variable "customer_queue_flow_name" {
   description = "Customer queue flow used by the basic task flow (the modules-prod/voicemail default)."
   type        = string
   default     = "Default customer queue"
+}
+
+variable "customer_remaining_flow_name" {
+  description = "Disconnect flow set as the CustomerRemaining event hook in the basic task flow."
+  type        = string
+  default     = "Sample disconnect flow"
 }
 
 variable "create_lambda_associations" {

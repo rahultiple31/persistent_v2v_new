@@ -8,6 +8,10 @@
 # (configure_french_locale.py, which takes any locale). The alias version is
 # republished afterwards (alias.tf). Utterances for es_ES and pt_PT are from
 # the team's sheet (lexbot.zip, README).
+#
+# EMEA bots (var.emea_bot_type set): all seven locales (en_GB, es_ES, pt_PT,
+# nl_NL, de_DE, fr_FR, it_IT) are script locales, with the intents from
+# emea_intents.tf.
 
 locals {
   french_repeat_utterances = [
@@ -247,17 +251,24 @@ locals {
   }
 
   # Locale => intents for this bot type (tomap: both branches need one type).
-  script_locale_intents = {
-    fr_CA = var.publish_customer_queue_version ? tomap(local.french_customer_queue_intents) : tomap(local.french_yesno_intents)
-    es_ES = var.publish_customer_queue_version ? tomap(local.spain_spanish_customer_queue_intents) : tomap(local.spain_spanish_yesno_intents)
-    pt_PT = var.publish_customer_queue_version ? tomap(local.portugal_portuguese_customer_queue_intents) : tomap(local.portugal_portuguese_yesno_intents)
-  }
+  # EMEA bots: emea_selected_intents (emea_intents.tf) replaces es_ES and
+  # pt_PT and adds en_GB, nl_NL, de_DE, fr_FR and it_IT.
+  script_locale_intents = merge(
+    {
+      fr_CA = var.publish_customer_queue_version ? tomap(local.french_customer_queue_intents) : tomap(local.french_yesno_intents)
+      es_ES = var.publish_customer_queue_version ? tomap(local.spain_spanish_customer_queue_intents) : tomap(local.spain_spanish_yesno_intents)
+      pt_PT = var.publish_customer_queue_version ? tomap(local.portugal_portuguese_customer_queue_intents) : tomap(local.portugal_portuguese_yesno_intents)
+    },
+    local.emea_selected_intents
+  )
 
   # Only the yesNo and customerQueueFlowBot bots (the IT Support bot configures
-  # its locales in configure_it_support.py).
-  script_locales = (var.publish_yesno_version || var.publish_customer_queue_version) ? (
-    setintersection(var.locale_ids, toset(keys(local.script_locale_intents)))
-  ) : toset([])
+  # its locales in configure_it_support.py). EMEA bots: every locale.
+  script_locales = var.emea_bot_type != null ? var.locale_ids : (
+    (var.publish_yesno_version || var.publish_customer_queue_version) ? (
+      setintersection(var.locale_ids, toset(keys(local.script_locale_intents)))
+    ) : toset([])
+  )
 }
 
 data "aws_caller_identity" "locale" {}

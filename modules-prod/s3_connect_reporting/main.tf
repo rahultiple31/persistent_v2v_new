@@ -2,12 +2,12 @@
 # S3 Object Lock is deliberately NOT enabled: it can never be switched off,
 # and the dev bucket does not use it. Versioning stays on, as in dev.
 terraform {
-  required_version = ">= 1.10.0"
+  required_version = ">= 1.10.0, <= 1.17.3"
 
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = ">= 5.100.0, < 7.0.0"
+      version = ">= 5.100.0, <= 6.75.0"
     }
   }
 }

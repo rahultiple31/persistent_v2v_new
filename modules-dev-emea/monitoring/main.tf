@@ -383,6 +383,7 @@ resource "aws_cloudwatch_dashboard" "this" {
 
   dashboard_name = var.dashboard_name
   dashboard_body = jsonencode(jsondecode(templatefile("${path.module}/assets/dashboard.json.tftpl", {
+    region           = data.aws_region.current.region
     instance_id      = local.instance_id
     gateway_arn      = coalesce(local.gateway_arn, "none")
     alarm_arn_prefix = "arn:aws:cloudwatch:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:alarm:"

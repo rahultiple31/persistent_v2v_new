@@ -1,6 +1,6 @@
 # Layer 2: foundation (PROD_US_SCOPE.md section 3).
 # Each module block is one pipeline choice with its own state file:
-#   terraform-state/prod/us-east-1/<module name>/terraform.tfstate
+#   terraform-state/dev-emea/eu-central-1/<module name>/terraform.tfstate
 # Stage 2a has no dependencies; stage 2b (iam-ctr) needs the reporting bucket.
 
 data "aws_kms_alias" "queue_info" {
@@ -11,7 +11,7 @@ data "aws_kms_alias" "queue_info" {
 
 # 2a. DynamoDB BTSGSD-DEV-EMEA-queueInfo
 module "dynamodb" {
-  source = "../../modules-prod/dynamodb"
+  source = "../../modules-dev-emea/dynamodb"
 
   providers = {
     aws = aws.us_east_1
@@ -26,7 +26,7 @@ module "dynamodb" {
 # skipped when D10 says the bots already exist in prod (their groups would exist
 # with them). The IT Support group holds its alias's conversation logs (L06).
 module "cloudwatch_log_group" {
-  source = "../../modules-prod/cloudwatch_log_group"
+  source = "../../modules-dev-emea/cloudwatch_log_group"
 
   providers = {
     aws = aws.us_east_1
@@ -45,9 +45,9 @@ module "cloudwatch_log_group" {
   tags = local.prod_tags
 }
 
-# 2a. S3 btsgsd-prod-us-connect-reporting-bucket (no Object Lock)
+# 2a. S3 btsgsd-dev-emea-connect-reporting-bucket (no Object Lock)
 module "s3_connect_reporting" {
-  source = "../../modules-prod/s3_connect_reporting"
+  source = "../../modules-dev-emea/s3_connect_reporting"
 
   providers = {
     aws = aws.us_east_1
@@ -60,8 +60,16 @@ module "s3_connect_reporting" {
 # 2a. Instance storage: S3 bucket (SSE-KMS, own key) for call recordings, chat
 # transcripts and scheduled reports, mapped to the prod instance; plus its
 # access-log bucket. The voicemail RecordingProcessor (8v) reads recordings.
+# When existing_connect_storage is set, NO storage is associated with the
+# instance (storage_resource_types = []): the existing instance already stores
+# call recordings, chat transcripts and exported reports in its own bucket
+# (amazon-connect-..., key aws/connect), and Connect allows only one S3 storage
+# config per type. The module's two buckets and KMS key (created by the first
+# dev-emea apply) are kept as they are and stay unused; the instance and every
+# layer use the existing bucket. No count: the module keeps its address, so
+# nothing is destroyed (the buckets and key have prevent_destroy).
 module "connect_recordings_storage" {
-  source = "../../modules-prod/connect_recordings_storage"
+  source = "../../modules-dev-emea/connect_recordings_storage"
 
   providers = {
     aws = aws.us_east_1
@@ -75,6 +83,10 @@ module "connect_recordings_storage" {
   noncurrent_version_days   = 30
   access_log_retention_days = 30
   tags                      = local.prod_tags
+
+  # Existing storage: associate nothing. Otherwise the module default
+  # (CALL_RECORDINGS, CHAT_TRANSCRIPTS, SCHEDULED_REPORTS).
+  storage_resource_types = var.existing_connect_storage != null ? [] : ["CALL_RECORDINGS", "CHAT_TRANSCRIPTS", "SCHEDULED_REPORTS"]
 }
 
 # 2a. Voicemail buckets (no Object Lock), KMS keys, Kinesis BTSGSD-DEV-EMEA-voiceMail
@@ -83,7 +95,7 @@ module "connect_recordings_storage" {
 # see OVERLAP.md).
 module "voicemail_storage" {
   count  = var.voicemail_stack_owner == "promotion" ? 1 : 0
-  source = "../../modules-prod/voicemail_storage"
+  source = "../../modules-dev-emea/voicemail_storage"
 
   providers = {
     aws = aws.us_east_1
@@ -103,7 +115,7 @@ module "voicemail_storage" {
 # 2a. D8: endpoint security group on the five VPC interface endpoints.
 module "lambda_endpoint_associations" {
   count  = var.d8_vpc_endpoint_association_enabled ? 1 : 0
-  source = "../../modules-prod/lambda_endpoint_associations"
+  source = "../../modules-dev-emea/lambda_endpoint_associations"
 
   providers = {
     aws = aws.us_east_1
@@ -115,7 +127,7 @@ module "lambda_endpoint_associations" {
 # 2b. IAM policy BTSGSD-DEV-EMEA-ctr-reporting-policy, attached to the existing
 # CTR Lambda roles (module defaults).
 module "iam-ctr" {
-  source = "../../modules-prod/iam-ctr"
+  source = "../../modules-dev-emea/iam-ctr"
 
   providers = {
     aws = aws.us_east_1

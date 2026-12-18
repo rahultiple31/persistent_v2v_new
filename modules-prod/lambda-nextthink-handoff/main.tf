@@ -1,11 +1,11 @@
 terraform {
-  required_version = ">= 1.10.0"
+  required_version = ">= 1.10.0, <= 1.17.3"
 
   required_providers {
-    aws      = { source = "hashicorp/aws", version = ">= 5.100.0, < 7.0.0" }
-    archive  = { source = "hashicorp/archive", version = "~> 2.0" }
-    external = { source = "hashicorp/external", version = "~> 2.3" }
-    time     = { source = "hashicorp/time", version = "~> 0.13" }
+    aws      = { source = "hashicorp/aws", version = ">= 5.100.0, <= 6.75.0" }
+    archive  = { source = "hashicorp/archive", version = ">= 2.0, <= 2.8.1" }
+    external = { source = "hashicorp/external", version = ">= 2.3, <= 2.4.2" }
+    time     = { source = "hashicorp/time", version = ">= 0.13, <= 0.14.2" }
   }
 }
 

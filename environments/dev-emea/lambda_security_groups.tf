@@ -20,7 +20,7 @@ variable "prod_us_endpoint_subnet_ids" {
 # endpoints and the DynamoDB gateway endpoint. The Lambdas (L02c, L08v) look
 # up core-sg and internet-sg by name (prod_lambda_inputs.tf).
 module "lambda_network" {
-  source = "../../modules-prod/lambda_network"
+  source = "../../modules-dev-emea/lambda_network"
 
   providers = {
     aws = aws.us_east_1

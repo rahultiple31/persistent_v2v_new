@@ -10,7 +10,7 @@
       "height": 6,
       "properties": {
         "title": "IVR Flows - ContactFlowFatalErrors (Critical)",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -83,7 +83,7 @@
       "height": 6,
       "properties": {
         "title": "IVR Flows - ContactFlowErrors (High)",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -156,7 +156,7 @@
       "height": 6,
       "properties": {
         "title": "Queues - QueueCapacityExceededError (Medium)",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -259,7 +259,7 @@
       "height": 6,
       "properties": {
         "title": "Connect - CallRecordingUploadError",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -300,7 +300,7 @@
       "height": 6,
       "properties": {
         "title": "Connect - CallsBreachingConcurrencyQuota",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -339,7 +339,7 @@
       "height": 6,
       "properties": {
         "title": "Connect - ThrottledCalls",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -378,7 +378,7 @@
       "height": 6,
       "properties": {
         "title": "Connect - ConcurrentCallsPercentage",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -419,7 +419,7 @@
       "height": 6,
       "properties": {
         "title": "Connect - MisconfiguredPhoneNumbers",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -458,7 +458,7 @@
       "height": 6,
       "properties": {
         "title": "Connect - MissedCalls",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -499,7 +499,7 @@
       "height": 6,
       "properties": {
         "title": "Connect - ToInstancePacketLossRate",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -544,7 +544,7 @@
       "height": 6,
       "properties": {
         "title": "AgentCore Gateway - SystemErrors",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -583,7 +583,7 @@
       "height": 6,
       "properties": {
         "title": "AgentCore Gateway - Latency",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -622,7 +622,7 @@
       "height": 6,
       "properties": {
         "title": "AgentCore Gateway - Throttles",
-        "region": "us-east-1",
+        "region": "${region}",
         "view": "timeSeries",
         "stacked": false,
         "metrics": [
@@ -678,7 +678,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-TranscribeErrorHandler-btsgsd-prod-us-east-1-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -696,7 +696,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-TranscribeErrorHandler-btsgsd-prod-us-east-1-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -714,7 +714,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-TranscribeErrorHandler-btsgsd-prod-us-east-1-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -732,7 +732,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-TranscribeErrorHandler-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -760,7 +760,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-VoicemailTimestamper-btsgsd-prod-us-east-1-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -778,7 +778,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-VoicemailTimestamper-btsgsd-prod-us-east-1-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -796,7 +796,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-VoicemailTimestamper-btsgsd-prod-us-east-1-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -814,7 +814,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-VoicemailTimestamper-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -842,7 +842,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-Packager-btsgsd-prod-us-east-1-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -860,7 +860,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-Packager-btsgsd-prod-us-east-1-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -878,7 +878,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-Packager-btsgsd-prod-us-east-1-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -896,7 +896,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-Packager-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -924,7 +924,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-GuidedTaskPresigner-btsgsd-prod-us-east-1-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -942,7 +942,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-GuidedTaskPresigner-btsgsd-prod-us-east-1-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -960,7 +960,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-GuidedTaskPresigner-btsgsd-prod-us-east-1-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -978,7 +978,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-GuidedTaskPresigner-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1006,7 +1006,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-RecordingProcessor-btsgsd-prod-us-east-1-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1024,7 +1024,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-RecordingProcessor-btsgsd-prod-us-east-1-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1042,7 +1042,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-RecordingProcessor-btsgsd-prod-us-east-1-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1060,7 +1060,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-RecordingProcessor-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1088,7 +1088,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-VMX3-Transcriber-btsgsd-prod-us-east-1-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1106,7 +1106,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-Transcriber-btsgsd-prod-us-east-1-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1124,7 +1124,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-VMX3-Transcriber-btsgsd-prod-us-east-1-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1142,7 +1142,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-VMX3-Transcriber-btsgsd-prod-us-east-1-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1170,7 +1170,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-BTSGSD-lex-yesNo-prod-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1188,7 +1188,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-lex-yesNo-prod-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1206,7 +1206,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-lex-yesNo-prod-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1224,7 +1224,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-BTSGSD-lex-yesNo-prod-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1252,7 +1252,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-BTSGSD-lex-QueueFlow-Callback-prod-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1270,7 +1270,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-lex-QueueFlow-Callback-prod-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1288,7 +1288,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-lex-QueueFlow-Callback-prod-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1306,7 +1306,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-BTSGSD-lex-QueueFlow-Callback-prod-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1334,7 +1334,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-conversionOfQueueMetrics-prod-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1352,7 +1352,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-conversionOfQueueMetrics-prod-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1370,7 +1370,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-conversionOfQueueMetrics-prod-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1388,7 +1388,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-conversionOfQueueMetrics-prod-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1416,7 +1416,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-export-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1434,7 +1434,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-export-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1452,7 +1452,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-export-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1470,7 +1470,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-btsgsd-prod-us-east-1-connect-daily-ctr-export-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1498,7 +1498,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-btsgsd-prod-us-east-1-CTR-Survey-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1516,7 +1516,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-btsgsd-prod-us-east-1-CTR-Survey-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1534,7 +1534,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-btsgsd-prod-us-east-1-CTR-Survey-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1552,7 +1552,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-btsgsd-prod-us-east-1-CTR-Survey-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1580,7 +1580,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-Nextthink_Handoff_btsgsd-prod-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1598,7 +1598,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-Nextthink_Handoff_btsgsd-prod-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1616,7 +1616,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-Nextthink_Handoff_btsgsd-prod-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1634,7 +1634,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-Nextthink_Handoff_btsgsd-prod-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1662,7 +1662,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-SNOW_btsgsd-prod-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1680,7 +1680,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-SNOW_btsgsd-prod-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1698,7 +1698,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-SNOW_btsgsd-prod-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1716,7 +1716,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-SNOW_btsgsd-prod-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1744,7 +1744,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-ServiceNow_Interaction_btsgsd-prod-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1762,7 +1762,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-ServiceNow_Interaction_btsgsd-prod-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1780,7 +1780,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-ServiceNow_Interaction_btsgsd-prod-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1798,7 +1798,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-ServiceNow_Interaction_btsgsd-prod-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1826,7 +1826,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-UpdateSessionAttributes-prod-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1844,7 +1844,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-UpdateSessionAttributes-prod-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1862,7 +1862,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-UpdateSessionAttributes-prod-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1880,7 +1880,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-UpdateSessionAttributes-prod-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1908,7 +1908,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-NonSSO-silence_guard-prod-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1926,7 +1926,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-NonSSO-silence_guard-prod-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1944,7 +1944,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-NonSSO-silence_guard-prod-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1962,7 +1962,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-NonSSO-silence_guard-prod-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -1990,7 +1990,7 @@
             "${alarm_arn_prefix}ALARM-Critical-Lambda-BTSGSD-Abbvie-views-prod-Errors-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -2008,7 +2008,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-Abbvie-views-prod-Throttles-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -2026,7 +2026,7 @@
             "${alarm_arn_prefix}ALARM-High-Lambda-BTSGSD-Abbvie-views-prod-Duration-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     },
     {
@@ -2044,7 +2044,7 @@
             "${alarm_arn_prefix}ALARM-Medium-Lambda-BTSGSD-Abbvie-views-prod-ConcurrentExecutions-prod"
           ]
         },
-        "region": "us-east-1"
+        "region": "${region}"
       }
     }
   ]

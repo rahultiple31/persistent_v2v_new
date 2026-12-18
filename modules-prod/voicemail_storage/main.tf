@@ -10,9 +10,11 @@
 #     up first and create them only if they're missing").
 
 terraform {
+  required_version = "<= 1.17.3"
   required_providers {
     aws = {
       source = "hashicorp/aws"
+      version = "<= 6.75.0"
     }
   }
 }

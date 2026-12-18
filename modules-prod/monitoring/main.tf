@@ -1,6 +1,7 @@
 # CloudWatch alarms and SNS notifications for production V2V resources.
 # Terraform resolves each watched resource by its production name.
 terraform {
+  required_version = "<= 1.17.3"
   required_providers {
     aws = {
       source  = "hashicorp/aws"

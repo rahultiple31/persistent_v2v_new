@@ -52,6 +52,12 @@ variable "customer_queue_flow_name" {
   default     = "Default customer queue"
 }
 
+variable "customer_remaining_flow_name" {
+  description = "Disconnect flow set as the CustomerRemaining event hook in the task flow."
+  type        = string
+  default     = "Sample disconnect flow"
+}
+
 
 variable "connect_recordings_bucket_name" {
   description = "Bucket where the instance stores call recordings (read by RecordingProcessor)."

@@ -48,7 +48,7 @@ variable "prod_lambda" {
     }), {})
 
     reporting = optional(object({
-      bucket_name      = optional(string) # null = btsgsd-prod-us-connect-reporting-bucket (layer 2a)
+      bucket_name      = optional(string) # null = btsgsd-dev-emea-connect-reporting-bucket (layer 2a)
       kms_key_arn      = optional(string) # null = look up alias/<bucket>
       expected_regions = optional(list(string), ["NORAM", "EMEA", "JAPAC"])
     }), {})
@@ -135,15 +135,19 @@ data "aws_connect_prompt" "prod_lambda_beep" {
 # The instance's call-recordings bucket (voicemail role policy). Looked up so a
 # missing or placeholder name fails the voicemail plan instead of creating a
 # policy on a bucket that does not exist.
+# existing_connect_storage set: the instance's existing bucket. Otherwise
+# prod_lambda.voicemail.connect_recordings_bucket (module
+# connect_recordings_storage, stage L02a).
 data "aws_s3_bucket" "prod_lambda_recordings" {
   provider = aws.us_east_1
-  bucket   = var.prod_lambda.voicemail.connect_recordings_bucket
+  bucket   = try(var.existing_connect_storage.bucket_name, null) != null ? var.existing_connect_storage.bucket_name : var.prod_lambda.voicemail.connect_recordings_bucket
 }
 
-# Its KMS key (alias/<bucket>, module connect_recordings_storage, stage L02a).
+# Its KMS key: existing_connect_storage.kms_key_alias (e.g. alias/aws/connect),
+# or alias/<bucket> created by module connect_recordings_storage.
 data "aws_kms_alias" "prod_lambda_recordings" {
   provider = aws.us_east_1
-  name     = "alias/${var.prod_lambda.voicemail.connect_recordings_bucket}"
+  name     = try(var.existing_connect_storage.kms_key_alias, null) != null ? var.existing_connect_storage.kms_key_alias : "alias/${var.prod_lambda.voicemail.connect_recordings_bucket}"
 }
 
 data "aws_cloudformation_stack" "prod_lambda_prompt_table" {

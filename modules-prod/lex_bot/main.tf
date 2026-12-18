@@ -1,12 +1,14 @@
 terraform {
+  required_version = "<= 1.17.3"
   required_providers {
     aws = {
       source = "hashicorp/aws"
+      version = "<= 6.75.0"
     }
 
     awscc = {
       source  = "hashicorp/awscc"
-      version = "~> 1.0"
+      version = ">= 1.0, <= 1.112.0"
     }
   }
 }
@@ -45,6 +47,13 @@ resource "aws_lexv2models_bot" "this" {
 
   data_privacy {
     child_directed = var.child_directed
+  }
+
+  # The Connect console (Flows > Conversational AI) opens only bots with this
+  # tag ("The Conversational AI bot does not have the required tag set", 403).
+  # Without it here, an in-place update removes it (L06 apply, 2026-12-16).
+  tags = {
+    AmazonConnectEnabled = "True"
   }
 
   depends_on = [aws_iam_role_policy.speech]

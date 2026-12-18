@@ -3,8 +3,9 @@
 # Every link between layers (pipeline choices / state files) is a lookup by
 # name or alias, never a reference to another choice's module: a module
 # reference would pull that module into the other state when planning with
-# -target. In particular module.connect_us_east_1 CREATES the Connect
-# instance and must never be referenced from these layers.
+# -target. In particular module.connect_us_east_1 (which creates a Connect
+# instance only when connect_instance_arn is null) must never be referenced
+# from these layers.
 #
 # With -target, Terraform reads only the lookups the targeted module uses, so
 # a lookup for a later layer never runs while planning an earlier one.
@@ -12,8 +13,17 @@
 locals {
   prod_name_prefix = "BTSGSD-DEV-EMEA"
 
-  # Same formula as modules-prod/connect-us: btsgsd-prod-us-east-1.
-  prod_connect_instance_alias = lower(replace("${var.contact_center_alias}-${var.environment}-us-east-1", "_", "-"))
+  # The existing instance (connect_instance_arn): ID from the ARN
+  # (arn:aws:connect:<region>:<account>:instance/<id>).
+  existing_connect_instance_id = var.connect_instance_arn == null ? null : element(split("/", var.connect_instance_arn), 1)
+
+  # Alias a NEW instance would get (connect_instance_arn = null only). Same
+  # formula as modules-dev-emea/connect-us.
+  new_connect_instance_alias = lower(replace("${var.contact_center_alias}-${var.environment}-${var.aws_region}", "_", "-"))
+
+  # Alias of the instance in use, read from AWS. Modules that look the
+  # instance up by alias (CTR Lambdas, monitoring) get this value.
+  prod_connect_instance_alias = data.aws_connect_instance.prod.instance_alias
 
   prod_instance_arn = data.aws_connect_instance.prod.arn
   prod_instance_id  = data.aws_connect_instance.prod.id
@@ -43,9 +53,9 @@ locals {
 
   # Names created by these layers and looked up by later layers.
   names = {
-    reporting_bucket        = "btsgsd-prod-us-connect-reporting-bucket"
-    recordings_bucket       = "btsgsd-prod-us-connect-recordings-f7xmf89z"
-    recordings_logs_bucket  = "btsgsd-prod-us-connect-recordings-logs-f7xmf89z"
+    reporting_bucket        = "btsgsd-dev-emea-connect-reporting-bucket"
+    recordings_bucket       = "btsgsd-dev-emea-connect-recordings-f7xmf89z"
+    recordings_logs_bucket  = "btsgsd-dev-emea-connect-recordings-logs-f7xmf89z"
     yesno_bot               = "${local.prod_name_prefix}-yesNo"
     customer_queue_bot      = "${local.prod_name_prefix}-customerQueueFlowBot"
     yesno_log_group         = "/aws/lex/${local.prod_name_prefix}-yesNo"
@@ -87,10 +97,20 @@ locals {
 # module's count is 0. Lookups used only by a flagged module therefore carry
 # the same flag, so a switched-off layer never fails on a missing resource.
 
-# The prod Connect instance (created by connect_us_east_1, read here by alias).
+# The Connect instance every layer uses: the EXISTING instance, by ID
+# (connect_instance_arn). Only when connect_instance_arn is null is it the
+# instance created by connect_us_east_1, read by alias.
 data "aws_connect_instance" "prod" {
   provider       = aws.us_east_1
-  instance_alias = local.prod_connect_instance_alias
+  instance_id    = local.existing_connect_instance_id
+  instance_alias = local.existing_connect_instance_id == null ? local.new_connect_instance_alias : null
+
+  lifecycle {
+    postcondition {
+      condition     = var.connect_instance_arn == null || self.arn == var.connect_instance_arn
+      error_message = "The Connect instance found (${self.arn}) is not connect_instance_arn."
+    }
+  }
 }
 
 # Existing prod Lambdas used directly by root wiring. One lookup each, so a

@@ -63,6 +63,13 @@ resource "awscc_lex_bot_alias" "this" {
   bot_alias_name = var.alias_configuration.name
   description    = var.publish_customer_queue_version ? "Production customer queue alias" : "Production yes/no survey alias"
 
+  # Same tag Connect puts on the aliases it uses (configure_it_support.py sets
+  # it on the IT Support alias); an in-place update would otherwise remove it.
+  bot_alias_tags = [{
+    key   = "AmazonConnectEnabled"
+    value = "True"
+  }]
+
   bot_alias_locale_settings = [
     for locale in sort(tolist(local.published_alias_locales)) : {
       locale_id = locale

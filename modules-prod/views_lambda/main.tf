@@ -3,6 +3,7 @@
 # contact is connected to an agent or has ended. The code in src/ is the
 # deployed code, unchanged.
 terraform {
+  required_version = "<= 1.17.3"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
@@ -10,11 +11,11 @@ terraform {
     }
     archive = {
       source  = "hashicorp/archive"
-      version = "~> 2.0"
+      version = ">= 2.0, <= 2.8.1"
     }
     time = {
       source  = "hashicorp/time"
-      version = "~> 0.13"
+      version = ">= 0.13, <= 0.14.2"
     }
   }
 }

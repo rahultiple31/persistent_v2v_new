@@ -70,7 +70,7 @@ function signInErrorLocation(error, description) {
 
 const SIGN_IN_ERRORS = {
   unreachable: "The V2V server could not reach the sign-in service. Try again in a few minutes; if it keeps failing, contact support.",
-  client_secret_unavailable: "The V2V server could not load its sign-in credentials. Try again in a few minutes; if it keeps failing, contact support.",
+  signin_config_unavailable: "The V2V server could not load its sign-in credentials. Try again in a few minutes; if it keeps failing, contact support.",
   invalid_client: "The sign-in service did not accept the V2V server's credentials. Contact support.",
   invalid_grant: "The sign-in code was not accepted (it may have expired). Reload the page to sign in again.",
   invalid_id_token: "The sign-in response could not be verified. Contact support.",

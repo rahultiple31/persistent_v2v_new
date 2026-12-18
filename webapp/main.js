@@ -752,10 +752,9 @@ function agentBackupSpeaker() {
 }
 
 /**
- * A piece of what the agent is saying (TranscribeStreamAdapter onPiece): the proxy sends each part of a
- * sentence up to a punctuation mark as soon as Transcribe is sure of it, so the backup speaks it while the
- * agent is still talking instead of after the sentence. On Nova Sonic the piece is only kept until the
- * sentence ends (AgentBackup.openPieces).
+ * A sentence the agent said (TranscribeStreamAdapter onPiece): fix 17: the proxy sends each sentence as
+ * Transcribe ends it (its final result), and the backup speaks it at once. On Nova Sonic the sentence is
+ * only kept until its transcript arrives (AgentBackup.openPieces).
  */
 function agentTranscriptPiece(text, about) {
   if (!AgentFailover.routesToBackup()) {
@@ -1142,8 +1141,8 @@ function customerBackupListening() {
 const isEchoOfCustomerTranslation = (text) => isLikelyEcho(text, RecentSpokenToCustomer.list().map((item) => item.text));
 
 /**
- * A piece of what the customer is saying (TranscribeStreamAdapter onPiece), spoken by the backup while the
- * customer is still talking instead of after the sentence.
+ * A sentence the customer said (TranscribeStreamAdapter onPiece), as Transcribe ended it (fix 17), spoken
+ * by the backup at once.
  */
 function customerBackupPiece(text, about) {
   if (!customerBackupListening()) return;

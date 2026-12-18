@@ -1,11 +1,29 @@
 variable "aws_region" {
-  description = "AWS region for the prod-us Connect deployment."
+  description = "AWS region for the dev-emea Connect deployment: the region of the existing Connect instance."
   type        = string
-  default     = "us-east-1"
+  default     = "eu-central-1"
+
+  # Connect queues, flows, users, Lex bots, Lambdas and Q in Connect must be in
+  # the same region as the instance they are attached to.
+  validation {
+    condition     = var.aws_region == "eu-central-1"
+    error_message = "The dev-emea deployment must use eu-central-1 (the region of the existing Connect instance)."
+  }
+}
+
+variable "connect_instance_arn" {
+  description = "ARN of the EXISTING Amazon Connect instance every dev-emea resource uses. Set: no instance is created (module connect_us_east_1 is off). Null: connect_us_east_1 creates a new instance."
+  type        = string
+  default     = null
 
   validation {
-    condition     = var.aws_region == "us-east-1"
-    error_message = "The prod-us deployment must use us-east-1."
+    condition     = var.connect_instance_arn == null || can(regex("^arn:aws:connect:[a-z0-9-]+:[0-9]{12}:instance/[0-9a-f-]{36}$", var.connect_instance_arn))
+    error_message = "connect_instance_arn must look like arn:aws:connect:<region>:<account>:instance/<instance-id>."
+  }
+
+  validation {
+    condition     = var.connect_instance_arn == null || try(split(":", var.connect_instance_arn)[3] == var.aws_region && split(":", var.connect_instance_arn)[4] == var.prod_us_account_id, false)
+    error_message = "connect_instance_arn must be in aws_region and in the prod_us_account_id account."
   }
 }
 
@@ -23,11 +41,11 @@ variable "prod_us_account_id" {
 variable "environment" {
   description = "Deployment environment name."
   type        = string
-  default     = "prod"
+  default     = "dev-emea"
 
   validation {
-    condition     = var.environment == "prod"
-    error_message = "The prod-us deployment must use the prod environment."
+    condition     = var.environment == "dev-emea"
+    error_message = "The dev-emea deployment must use the dev-emea environment."
   }
 }
 
@@ -89,6 +107,6 @@ variable "app_name" {
   description = "Application name used for tags."
   type        = string
 
-  # Preserve the existing Application tag for the existing US Connect deployment.
-  default = "btsgsd-prod-us-east-1"
+  # Application tag of the dev-emea Connect deployment (terraform.tfvars sets the same value).
+  default = "btsgsd-dev-emea-eu-central-1"
 }

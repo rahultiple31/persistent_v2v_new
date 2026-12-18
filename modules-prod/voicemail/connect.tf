@@ -17,9 +17,10 @@ locals {
 
   # The agent UI hook points at the guided task flow.
   task_flow_content = jsonencode(jsondecode(
-    replace(replace(replace(
+    replace(replace(replace(replace(
       file("${path.module}/assets/VMX3_Basic_Task_Flow.json"),
       "__CUSTOMER_QUEUE_FLOW_ARN__", data.aws_connect_contact_flow.customer_queue.arn),
+      "__CUSTOMER_REMAINING_FLOW_ARN__", data.aws_connect_contact_flow.customer_remaining.arn),
       "__GUIDED_TASK_FLOW_ARN__", aws_connect_contact_flow.guided_task.arn),
       "\"__GUIDED_TASK_FLOW_NAME__\"", jsonencode(local.guided_task_flow_name)
     )
@@ -53,6 +54,12 @@ locals {
 data "aws_connect_contact_flow" "customer_queue" {
   instance_id = local.instance_id
   name        = var.customer_queue_flow_name
+}
+
+# Disconnect flow set as the CustomerRemaining event hook in the task flow.
+data "aws_connect_contact_flow" "customer_remaining" {
+  instance_id = local.instance_id
+  name        = var.customer_remaining_flow_name
 }
 
 # Connect invokes the timestamper (flow module) and the guided presigner (guided task flow).

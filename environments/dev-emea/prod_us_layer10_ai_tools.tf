@@ -8,11 +8,11 @@
 # the tools to the agent is an update of layer 4 (support_agent_gateway_tools_enabled).
 # TODO: "update the input schema of the default tools (complete, escalate,
 # retrieve)" is not done: the tool schemas live in
-# modules-prod/connect_ai_agent/assets/tools and need the new schema first.
+# modules-dev-emea/connect_ai_agent/assets/tools and need the new schema first.
 
 module "agentcore_gateway" {
   count  = var.d1_agentcore_gateway_enabled ? 1 : 0
-  source = "../../modules-prod/agentcore_gateway"
+  source = "../../modules-dev-emea/agentcore_gateway"
 
   providers = {
     aws = aws.us_east_1
@@ -24,14 +24,16 @@ module "agentcore_gateway" {
   lambda_arn             = data.aws_lambda_function.gateway_target["snow"].arn
   interaction_lambda_arn = data.aws_lambda_function.gateway_target["servicenow_interaction"].arn
   nexthink_lambda_arn    = data.aws_lambda_function.gateway_target["nextthink_handoff"].arn
-  connect_url            = var.connect_instance_url
-  gateway_id_audience    = var.agentcore_gateway_id_audience
-  common_tags            = local.prod_tags
+  # connect_instance_url, or by default the URL of the instance in use
+  # (https://<instance alias>.my.connect.aws).
+  connect_url         = coalesce(var.connect_instance_url, "https://${local.prod_connect_instance_alias}.my.connect.aws")
+  gateway_id_audience = var.agentcore_gateway_id_audience
+  common_tags         = local.prod_tags
 }
 
 module "connect_Integrations" {
   count  = var.d1_agentcore_gateway_enabled ? 1 : 0
-  source = "../../modules-prod/connect_Integrations"
+  source = "../../modules-dev-emea/connect_Integrations"
 
   providers = {
     aws = aws.us_east_1
@@ -57,7 +59,7 @@ data "external" "support_agent_for_tools" {
 
 module "btsgsd_support_agent_tools_access" {
   count  = var.d1_agentcore_gateway_enabled && var.d2_support_agent_enabled ? 1 : 0
-  source = "../../modules-prod/support_agent_tools_access"
+  source = "../../modules-dev-emea/support_agent_tools_access"
 
   providers = {
     aws = aws.us_east_1

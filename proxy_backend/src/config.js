@@ -193,6 +193,8 @@ export function loadConfig(env = process.env) {
     transcribeRegion: env.TRANSCRIBE_REGION?.trim() || bedrockRegion,
     translateRegion: env.TRANSLATE_REGION?.trim() || bedrockRegion,
     pollyRegion: env.POLLY_REGION?.trim() || bedrockRegion,
+    // fix 16: the Transcribe custom vocabulary for en-US streams (its name). Not set: no vocabulary.
+    transcribeVocabularyEnUs: env.TRANSCRIBE_VOCABULARY_EN_US?.trim() || null,
     // fix 6: the forceBackupTranslation switch in Parameter Store (full name). Not set: the switch is off.
     forceBackupParameter: env.FORCE_BACKUP_PARAMETER?.trim() || null,
     // The interpreter prompts in Parameter Store. Not set: the built-in prompts.

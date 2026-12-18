@@ -9,7 +9,7 @@
 # so they work with a created or an existing assistant.
 module "ai_domain" {
   count  = var.d11_create_ai_assistant ? 1 : 0
-  source = "../../modules-prod/ai_domain"
+  source = "../../modules-dev-emea/ai_domain"
 
   providers = {
     aws = aws.us_east_1

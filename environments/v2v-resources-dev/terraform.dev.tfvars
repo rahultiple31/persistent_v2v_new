@@ -7,7 +7,7 @@
 aws_region          = "us-east-1"
 ai_region           = "us-east-1"
 stack_name          = "BTSGSD-V2V-US-POC"
-nova_sonic_model_id = "amazon.nova-2-sonic-v1:0"
+nova_sonic_model_id = "amazon.nova-2-5-sonic"
 ssm_hierarchy       = "/BTSGSD/V2V/US/POC/"
 # Backup translation switch (SSM forceBackupTranslation):
 #   true  = every call uses Transcribe + Translate + Polly

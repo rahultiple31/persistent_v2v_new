@@ -4,6 +4,7 @@
 # watched resource is missing; the resources themselves stay in their own
 # states.
 terraform {
+  required_version = "<= 1.17.3"
   required_providers {
     aws = {
       source  = "hashicorp/aws"

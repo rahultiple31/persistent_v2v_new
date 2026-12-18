@@ -59,12 +59,23 @@ variable "it_support_configuration" {
         var.enable_portuguese_customer_queue_intents,
         var.enable_spanish_customer_queue_intents,
       ]) &&
-      alltrue([
-        for locale in ["en_US", "pt_BR", "es_419"] :
-        contains(var.locale_ids, locale)
-      ])
+      (
+        alltrue([
+          for locale in ["en_US", "pt_BR", "es_419"] :
+          contains(var.locale_ids, locale)
+        ]) ||
+        var.locale_ids == toset([
+          "en_GB",
+          "es_ES",
+          "pt_PT",
+          "nl_NL",
+          "de_DE",
+          "fr_FR",
+          "it_IT",
+        ])
+      )
     )
-    error_message = "IT Support configuration requires COPPA=true, en_US, pt_BR and es_419, and the other intent/alias modes disabled."
+    error_message = "IT Support configuration requires COPPA=true, either en_US, pt_BR and es_419 or exactly the seven EMEA locales (en_GB, es_ES, pt_PT, nl_NL, de_DE, fr_FR, it_IT), and the other intent/alias modes disabled."
   }
 
   validation {
@@ -94,9 +105,11 @@ variable "alias_configuration" {
 
   validation {
     condition = var.alias_configuration == null ? true : (
-      var.publish_yesno_version || var.publish_customer_queue_version
+      var.publish_yesno_version ||
+      var.publish_customer_queue_version ||
+      var.emea_bot_type != null
     )
-    error_message = "The alias requires bot-version publishing enabled."
+    error_message = "The alias requires bot-version publishing or EMEA bot configuration."
   }
 
   validation {
@@ -246,5 +259,42 @@ variable "publish_customer_queue_version" {
       ])
     )
     error_message = "Customer queue publication requires all three customer queue intent flags and locales, with yes/no publication disabled."
+  }
+}
+
+variable "emea_bot_type" {
+  description = "EMEA multilingual Lex bot configuration (emea_intents.tf): yesNo or customerQueueFlowBot. Null keeps the en_US/pt_BR/es_419 configuration."
+  type        = string
+  default     = null
+
+  validation {
+    condition = var.emea_bot_type == null ? true : contains(
+      ["yesNo", "customerQueueFlowBot"],
+      var.emea_bot_type
+    )
+    error_message = "Supported EMEA bot types are yesNo and customerQueueFlowBot."
+  }
+
+  validation {
+    condition = var.emea_bot_type == null ? true : (
+      var.locale_ids == toset([
+        "en_GB",
+        "es_ES",
+        "pt_PT",
+        "nl_NL",
+        "de_DE",
+        "fr_FR",
+        "it_IT",
+      ]) &&
+      !var.publish_yesno_version &&
+      !var.publish_customer_queue_version &&
+      !var.enable_english_yesno_intents &&
+      !var.enable_portuguese_yesno_intents &&
+      !var.enable_spanish_yesno_intents &&
+      !var.enable_english_customer_queue_intents &&
+      !var.enable_portuguese_customer_queue_intents &&
+      !var.enable_spanish_customer_queue_intents
+    )
+    error_message = "EMEA bots require all seven EMEA locales and legacy intent flags disabled."
   }
 }

@@ -9,9 +9,14 @@ locals {
   })
 }
 
+# Creates a NEW Connect instance only when connect_instance_arn is null. dev-emea
+# sets connect_instance_arn (terraform.tfvars), so this is off and every layer
+# uses the existing instance (data.aws_connect_instance.prod, by instance ID).
+# The "us_east_1" in the module and provider alias names is only a label; the
+# region is var.aws_region.
 module "connect_us_east_1" {
-  count  = 1
-  source = "../../modules-prod/connect-us"
+  count  = var.connect_instance_arn == null ? 1 : 0
+  source = "../../modules-dev-emea/connect-us"
 
   providers = {
     aws = aws.us_east_1
@@ -19,8 +24,8 @@ module "connect_us_east_1" {
 
   project_name          = var.project_name
   environment           = var.environment
-  aws_region            = "us-east-1"
-  region_code           = "us-east-1"
+  aws_region            = var.aws_region
+  region_code           = var.aws_region
   common_tags           = local.common_tags
   contact_center_alias  = var.contact_center_alias
   service_name_suffix   = var.connect_name_suffix

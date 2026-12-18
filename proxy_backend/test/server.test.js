@@ -114,9 +114,9 @@ test("Transcribe: relays final transcripts, not partial results, and validates s
   await server.close();
 });
 
-test("Transcribe: sends stable pieces of a sentence while it is spoken, then the rest, then the whole sentence", async () => {
-  const item = (Content, Stable) => ({ Content, Type: Content === "," || Content === "?" ? "punctuation" : "pronunciation", Stable });
-  const words = ["Thank", "you", "for", "calling", ",", "how", "can", "I", "help", "?"];
+test("Transcribe: fix 17: partial results send nothing; each final result is one sentence, then its transcript", async () => {
+  const item = (Content, Stable) => ({ Content, Type: Content === "." || Content === "?" ? "punctuation" : "pronunciation", Stable });
+  const words = ["Thank", "you", "for", "calling", ".", "How", "can", "I", "help", "?"];
   const transcribe = {
     async send(command) {
       const audio = command.input.AudioStream[Symbol.asyncIterator]();
@@ -128,7 +128,38 @@ test("Transcribe: sends stable pieces of a sentence while it is spoken, then the
           yield { TranscriptEvent: { Transcript: { Results: [partial(6)] } } };
           yield {
             TranscriptEvent: {
-              Transcript: { Results: [{ ResultId: "r1", IsPartial: false, Alternatives: [{ Transcript: "Thank you for calling, how can I help?", Items: words.map((w) => item(w)) }] }] },
+              Transcript: { Results: [{ ResultId: "r1", IsPartial: false, Alternatives: [{ Transcript: "Thank you for calling. How can I help?", Items: words.map((w) => item(w)) }] }] },
+            },
+          };
+          for (let event = await audio.next(); !event.done; event = await audio.next());
+        })(),
+      };
+    },
+  };
+  const server = await startTestServer({ clients: { transcribe } });
+  const { messages } = await runClient(server.wsUrl, [auth(), start("transcribe", { languageCode: "en-US", sampleRate: 16000 }), Buffer.alloc(3200), end()]);
+  // Stable words up to a full stop in the partial results are not cut off: the sentence is Transcribe's.
+  assert.deepEqual(messages, [
+    { type: "ready" },
+    { type: "piece", text: "Thank you for calling. How can I help?", words: 8, confidence: null, wholeSentence: true },
+    { type: "transcript", text: "Thank you for calling. How can I help?" },
+    { type: "end" },
+  ]);
+  await server.close();
+});
+
+test("Transcribe: fix 16: known mis-writes are corrected in the pieces and transcripts sent to the webapp", async () => {
+  const item = (Content) => ({ Content, Type: Content === "." ? "punctuation" : "pronunciation" });
+  const words = ["Welcome", "to", "AV", "helpdesk", "."];
+  const transcribe = {
+    async send(command) {
+      const audio = command.input.AudioStream[Symbol.asyncIterator]();
+      await audio.next();
+      return {
+        TranscriptResultStream: (async function* () {
+          yield {
+            TranscriptEvent: {
+              Transcript: { Results: [{ ResultId: "r1", IsPartial: false, Alternatives: [{ Transcript: "Welcome to AV helpdesk.", Items: words.map(item) }] }] },
             },
           };
           for (let event = await audio.next(); !event.done; event = await audio.next());
@@ -140,9 +171,8 @@ test("Transcribe: sends stable pieces of a sentence while it is spoken, then the
   const { messages } = await runClient(server.wsUrl, [auth(), start("transcribe", { languageCode: "en-US", sampleRate: 16000 }), Buffer.alloc(3200), end()]);
   assert.deepEqual(messages, [
     { type: "ready" },
-    { type: "piece", text: "Thank you for calling,", words: 4, confidence: null, wholeSentence: false },
-    { type: "piece", text: "how can I help?", words: 4, confidence: null, wholeSentence: false },
-    { type: "transcript", text: "Thank you for calling, how can I help?" },
+    { type: "piece", text: "Welcome to AbbVie helpdesk.", words: 4, confidence: null, wholeSentence: true },
+    { type: "transcript", text: "Welcome to AbbVie helpdesk." },
     { type: "end" },
   ]);
   await server.close();
@@ -245,6 +275,72 @@ test("Transcribe: other errors still end the stream, and expired credentials are
   await capped.close();
 });
 
+const VOCABULARY = "v2v-dev-en-US-terms";
+const vocabularyConfig = () => testConfig({ TRANSCRIBE_VOCABULARY_EN_US: VOCABULARY });
+
+test("Transcribe: fix 16: the custom vocabulary is sent only for en-US, and only when it is set", async () => {
+  const run = async (config, languageCode) => {
+    const transcribe = transcribeFailingWith(null, 0);
+    const server = await startTestServer({ config, clients: { transcribe } });
+    await runClient(server.wsUrl, [auth(), start("transcribe", { languageCode, sampleRate: 16000 }), Buffer.alloc(3200), end()]);
+    await server.close();
+    return transcribe.commands[0].input.VocabularyName;
+  };
+  assert.equal(await run(vocabularyConfig(), "en-US"), VOCABULARY);
+  assert.equal(await run(vocabularyConfig(), "es-US"), undefined);
+  assert.equal(await run(testConfig(), "en-US"), undefined);
+});
+
+const vocabularyError = () =>
+  Object.assign(new Error("The requested vocabulary couldn't be found. Check the vocabulary name and try your request again."), {
+    name: "BadRequestException",
+  });
+
+test("Transcribe: fix 16: a stream that ends because of the vocabulary is reopened once without it", async () => {
+  const transcribe = transcribeFailingWith(vocabularyError(), 2);
+  const server = await startTestServer({ config: vocabularyConfig(), clients: { transcribe } });
+  const { messages, code } = await runClient(server.wsUrl, [
+    auth(),
+    start("transcribe", { languageCode: "en-US", sampleRate: 16000 }),
+    Buffer.alloc(3200),
+    Buffer.alloc(1600),
+    Buffer.alloc(800),
+  ]);
+  // Without the vocabulary the same error is not retried again: the second stream's failure ends it.
+  assert.equal(transcribe.commands.length, 2);
+  assert.equal(transcribe.commands[0].input.VocabularyName, VOCABULARY);
+  assert.equal(transcribe.commands[1].input.VocabularyName, undefined);
+  assert.deepEqual(messages.slice(0, 3), [
+    { type: "ready" },
+    { type: "transcript", text: "stream 1 3200" },
+    { type: "transcript", text: "stream 2 1600" },
+  ]);
+  assert.equal(code, CLOSE_CODES.INTERNAL_ERROR);
+  await server.close();
+});
+
+test("Transcribe: fix 16: a stream that cannot open because of the vocabulary is opened without it", async () => {
+  const transcribe = {
+    commands: [],
+    async send(command) {
+      this.commands.push(command);
+      if (command.input.VocabularyName) throw vocabularyError();
+      return transcribeFailingWith(null, 0).send.call({ commands: [] }, command);
+    },
+  };
+  const server = await startTestServer({ config: vocabularyConfig(), clients: { transcribe } });
+  const { messages, code } = await runClient(server.wsUrl, [
+    auth(),
+    start("transcribe", { languageCode: "en-US", sampleRate: 16000 }),
+    Buffer.alloc(3200),
+    end(),
+  ]);
+  assert.equal(code, CLOSE_CODES.NORMAL);
+  assert.equal(transcribe.commands.length, 2);
+  assert.deepEqual(messages, [{ type: "ready" }, { type: "transcript", text: "stream 1 3200" }, { type: "end" }]);
+  await server.close();
+});
+
 test("enforces the per-user connection limit", async () => {
   const server = await startTestServer({ config: testConfig({ MAX_CONNECTIONS_PER_USER: "1" }) });
   const first = new WebSocket(server.wsUrl, { origin: "https://app.example.com" });
@@ -301,5 +397,97 @@ test("fallback: 502 when Translate fails; 400/413/415 for bad requests; 429 when
   assert.equal((await postFallback(server.httpUrl, { ...body, text: "x".repeat(20_000) })).status, 413);
   assert.equal((await postFallback(server.httpUrl, "hello", { contentType: "text/plain" })).status, 415);
   assert.equal((await postFallback(server.httpUrl, body)).status, 429);
+  await server.close();
+});
+
+/** Translate and Polly fakes that keep the commands they were sent. */
+function recordingClients({ pollyFails = () => false } = {}) {
+  const translate = fakeTranslate();
+  const translateCommands = [];
+  const polly = fakePolly();
+  const pollyCommands = [];
+  return {
+    translateCommands,
+    pollyCommands,
+    clients: {
+      translate: {
+        async send(command) {
+          translateCommands.push(command.input);
+          return translate.send(command);
+        },
+      },
+      polly: {
+        async send(command) {
+          pollyCommands.push(command.input);
+          if (pollyFails(command.input)) throw Object.assign(new Error("Invalid SSML request"), { name: "InvalidSsmlException" });
+          return polly.send(command);
+        },
+      },
+    },
+  };
+}
+
+test("fallback: fix 16: protected terms are corrected and marked do-not-translate; the reply has no tags", async () => {
+  const rec = recordingClients();
+  const server = await startTestServer({ clients: rec.clients });
+  const res = await postFallback(server.httpUrl, {
+    text: "Please go to abbvie dot password reset dot com & sign in",
+    sourceLanguageCode: "en",
+    targetLanguageCode: "es",
+    voiceId: "Lupe",
+    engine: "generative",
+  });
+  assert.equal(res.status, 200);
+  assert.equal(rec.translateCommands[0].Text, 'Please go to <span translate="no">AbbVie.passwordreset.com</span> &amp; sign in');
+  const body = await res.json();
+  assert.equal(body.translatedText, "[es] Please go to AbbVie.passwordreset.com & sign in");
+  assert.equal(rec.pollyCommands[0].TextType, "ssml");
+  assert.equal(rec.pollyCommands[0].Text, "<speak>[es] Please go to Ab Vee dot password reset dot com &amp; sign in</speak>");
+  await server.close();
+});
+
+test("fallback: plain text goes to Translate and Polly as before when nothing needs a hint", async () => {
+  const rec = recordingClients();
+  const server = await startTestServer({ clients: rec.clients });
+  await postFallback(server.httpUrl, { text: "Your total is $1,500", sourceLanguageCode: "en", targetLanguageCode: "es", voiceId: "Lupe", engine: "neural" });
+  assert.equal(rec.translateCommands[0].Text, "Your total is $1,500");
+  assert.equal(rec.pollyCommands[0].Text, "[es] Your total is $1,500");
+  assert.equal("TextType" in rec.pollyCommands[0], false);
+  await server.close();
+});
+
+test("fallback: fix 15: an ID number goes to Polly as SSML, and as plain text again if Polly rejects the SSML", async () => {
+  const body = { text: "My ID is 456789", sourceLanguageCode: "en", targetLanguageCode: "hi", voiceId: "Kajal", engine: "neural" };
+  let rec = recordingClients();
+  let server = await startTestServer({ clients: rec.clients });
+  let res = await postFallback(server.httpUrl, body);
+  assert.equal(rec.pollyCommands.length, 1);
+  assert.equal(rec.pollyCommands[0].TextType, "ssml");
+  assert.match(rec.pollyCommands[0].Text, /<say-as interpret-as="digits">456789<\/say-as>/);
+  assert.equal("LanguageCode" in rec.pollyCommands[0], false);
+  assert.equal((await res.json()).audioError, false);
+  await server.close();
+
+  rec = recordingClients({ pollyFails: (input) => input.TextType === "ssml" });
+  const warnings = [];
+  const logger = { debug() {}, info() {}, error() {}, warn: (msg, fields) => warnings.push({ msg, fields }) };
+  server = await startTestServer({ clients: rec.clients, logger });
+  res = await postFallback(server.httpUrl, body);
+  assert.equal(rec.pollyCommands.length, 2);
+  assert.deepEqual(rec.pollyCommands[1], { Text: "[hi] My ID is 456789", OutputFormat: "mp3", VoiceId: "Kajal", Engine: "neural" });
+  assert.deepEqual(await res.json(), { translatedText: "[hi] My ID is 456789", audio: Buffer.from([1, 2, 3]).toString("base64"), audioError: false });
+  const warning = warnings.find((w) => w.msg === "polly ssml failed, retried as plain text");
+  assert.deepEqual(warning.fields, { userId: "user-1", voiceId: "Kajal", engine: "neural", errorName: "InvalidSsmlException" });
+  await server.close();
+});
+
+test("fallback: fix 16: a protected term Translate changed is logged as a count, without text", async () => {
+  const warnings = [];
+  const logger = { debug() {}, info() {}, error() {}, warn: (msg, fields) => warnings.push({ msg, fields }) };
+  const translate = { send: async () => ({ TranslatedText: "Vaya a Abbvie" }) };
+  const server = await startTestServer({ clients: { translate }, logger });
+  const res = await postFallback(server.httpUrl, { text: "Go to AbbVie", sourceLanguageCode: "en", targetLanguageCode: "es" });
+  assert.equal((await res.json()).translatedText, "Vaya a Abbvie");
+  assert.deepEqual(warnings, [{ msg: "translate changed protected terms", fields: { userId: "user-1", terms: 1, missing: 1 } }]);
   await server.close();
 });

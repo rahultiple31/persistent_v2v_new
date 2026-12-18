@@ -12,7 +12,7 @@
 # CustomerQueueFlow looks up BTSGSD-DEV-EMEA-VMX3_Main_VM_Module by name.
 module "voicemail_connect" {
   count  = var.voicemail_stack_owner == "promotion" ? 1 : 0
-  source = "../../modules-prod/voicemail_connect"
+  source = "../../modules-dev-emea/voicemail_connect"
 
   providers = {
     aws   = aws.us_east_1

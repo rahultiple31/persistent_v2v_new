@@ -9,7 +9,7 @@
 # Off while voicemail_stack_owner = "lambda_pr" (see OVERLAP.md).
 module "voicemail_events" {
   count  = var.voicemail_stack_owner == "promotion" ? 1 : 0
-  source = "../../modules-prod/voicemail_events"
+  source = "../../modules-dev-emea/voicemail_events"
 
   providers = {
     aws = aws.us_east_1
@@ -25,7 +25,7 @@ module "voicemail_events" {
 # module owns it: the Lambda PR's conversionOfQueueMetrics-prod module creates
 # neither (checked, see OVERLAP.md).
 module "queue_metrics_connect" {
-  source = "../../modules-prod/connect_lambda_associations"
+  source = "../../modules-dev-emea/connect_lambda_associations"
 
   providers = {
     aws = aws.us_east_1

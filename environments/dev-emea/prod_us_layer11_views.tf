@@ -1,6 +1,6 @@
 # Layer 11: views. (The Voicemail Task View is created in layer 9.)
 module "connect_views" {
-  source = "../../modules-prod/connect_views"
+  source = "../../modules-dev-emea/connect_views"
 
   providers = {
     awscc = awscc.us_east_1
@@ -14,7 +14,7 @@ module "connect_views" {
 
 # Dev: root resource awscc_connect_view.customer_information (customer_information_view.tf).
 module "customer_information_view" {
-  source = "../../modules-prod/connect_views"
+  source = "../../modules-dev-emea/connect_views"
 
   providers = {
     awscc = awscc.us_east_1

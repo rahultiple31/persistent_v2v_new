@@ -5,7 +5,8 @@ import { AsyncQueue } from "../asyncQueue.js";
 import { errorFields } from "../logger.js";
 import { validatePcmChunk } from "../validation.js";
 import { clientErrorMessage, toErrorCode } from "./errors.js";
-import { createPieceSplitter } from "./transcriptPieces.js";
+import { correctMisWrites } from "./protectedTerms.js";
+import { sentenceOf } from "./transcriptPieces.js";
 
 // Roughly 40 seconds of audio at the webapp's chunk size. Only reached if Transcribe stops reading.
 const MAX_BUFFERED_CHUNKS = 500;
@@ -20,6 +21,14 @@ const MAX_CREDENTIAL_REOPENS = 2;
 const REOPEN_DELAY_MS = 250;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * fix 16: true for the error Transcribe gives when the custom vocabulary cannot be used (missing, or not
+ * READY: "A custom vocabulary must be in the READY state before you can use it").
+ */
+export function isVocabularyError(name, message) {
+  return /BadRequestException/i.test(name || "") && /vocabulary/i.test(message || "");
+}
 
 /** True for the error Transcribe ends a stream with when its credentials have expired. */
 export function isExpiredCredentialsError(name, message) {
@@ -61,12 +70,11 @@ function createAudioSource(queue) {
  * Bridges one WebSocket to one Transcribe streaming session.
  *
  * Input: binary frames of PCM16 little-endian mono audio at the negotiated sample rate.
- * Output, per sentence:
- *  - { type: "piece", text, words, confidence, wholeSentence } as soon as a part of the sentence up to a
- *    punctuation mark is stable, and the rest when the sentence ends (transcriptPieces.js). The backup
- *    translation speaks these at once, except short ones that look like background noise.
- *  - { type: "transcript", text }: the whole sentence, from the FINAL result, after its last piece.
- * Partial results themselves are not sent: the webapp has no use for them.
+ * Output, per sentence, where a sentence is one FINAL result: Transcribe's own end of a segment (fix 17).
+ *  - { type: "piece", text, words, confidence, wholeSentence } (transcriptPieces.js). The backup translation
+ *    speaks it at once, unless it is short and looks like background noise.
+ *  - { type: "transcript", text }: the same sentence, right after its piece.
+ * Partial results are not sent: the webapp has no use for them.
  */
 export function createTranscribeSession(conn, { languageCode, sampleRate }, { transcribe, config, logger }) {
   const audio = new AsyncQueue({ maxItems: MAX_BUFFERED_CHUNKS });
@@ -74,11 +82,17 @@ export function createTranscribeSession(conn, { languageCode, sampleRate }, { tr
   const abort = new AbortController();
   const startedAt = performance.now();
   const metrics = conn.metrics;
-  const pieces = createPieceSplitter(languageCode);
+  // fix 16: the custom vocabulary (TRANSCRIBE_VOCABULARY_EN_US), for en-US streams only: "If the languages
+  // don't match, your custom vocabulary is not applied ... and there are no warnings or errors"
+  // (https://docs.aws.amazon.com/transcribe/latest/dg/custom-vocabulary-using.html). Dropped for the rest of
+  // the connection if Transcribe cannot use it.
+  let vocabularyName = languageCode === "en-US" ? config.transcribeVocabularyEnUs || null : null;
 
   function sendText(type, text, about) {
     if (metrics.firstOutputMs == null) metrics.firstOutputMs = Math.round(performance.now() - startedAt);
-    conn.sendControl({ type, text, ...about });
+    // fix 16: known mis-writes corrected here too, so the agent's screen shows "AbbVie", not "AV". The
+    // fallback corrects the text again before Translate; the corrections give the same text the second time.
+    conn.sendControl({ type, text: correctMisWrites(text), ...about });
   }
   const sendPiece = ({ text, ...about }) => sendText("piece", text, about);
 
@@ -95,6 +109,7 @@ export function createTranscribeSession(conn, { languageCode, sampleRate }, { tr
         MediaEncoding: "pcm",
         EnablePartialResultsStabilization: true,
         PartialResultsStability: "high",
+        ...(vocabularyName ? { VocabularyName: vocabularyName } : {}),
         AudioStream: audioSource.next(),
       }),
       { abortSignal: abort.signal },
@@ -113,18 +128,29 @@ export function createTranscribeSession(conn, { languageCode, sampleRate }, { tr
         return { name: key, message: event[key]?.Message, member: true };
       }
       for (const result of event.TranscriptEvent.Transcript?.Results ?? []) {
-        if (result.IsPartial) {
-          for (const piece of pieces.partial(result)) sendPiece(piece);
-          continue;
-        }
-        const lastPiece = pieces.final(result);
-        if (lastPiece) sendPiece(lastPiece);
+        // fix 17: partial results are not used; a sentence is what Transcribe ends (its final result).
+        if (result.IsPartial) continue;
+        const sentence = sentenceOf(result);
+        if (sentence) sendPiece(sentence);
         const text = result.Alternatives?.[0]?.Transcript ?? "";
         if (!text.trim()) continue;
         sendText("transcript", text);
       }
     }
     return null;
+  }
+
+  /**
+   * fix 16: when Transcribe cannot use the custom vocabulary, the stream is opened again once without it,
+   * so a missing or unready vocabulary never stops the backup. True when the caller should reopen.
+   */
+  function dropVocabulary(name, message) {
+    if (!vocabularyName || !isVocabularyError(name, message)) return false;
+    logger.warn("transcribe vocabulary unusable, continuing without it", { connId: conn.id, vocabularyName, errorName: name });
+    vocabularyName = null;
+    // Nothing more goes to the stream that failed; the next one starts with the audio after it.
+    audioSource.retire();
+    return true;
   }
 
   (async () => {
@@ -135,6 +161,7 @@ export function createTranscribeSession(conn, { languageCode, sampleRate }, { tr
         response = await open();
       } catch (err) {
         if (abort.signal.aborted) return;
+        if (dropVocabulary(err?.name, err?.message)) continue;
         logger.warn("transcribe stream failed to open", { connId: conn.id, ...errorFields(err) });
         const code = toErrorCode(err);
         conn.fail(code, clientErrorMessage(code, err.message));
@@ -158,6 +185,12 @@ export function createTranscribeSession(conn, { languageCode, sampleRate }, { tr
       if (!failure) {
         conn.finish();
         return;
+      }
+
+      if (dropVocabulary(failure.name, failure.message)) {
+        await sleep(REOPEN_DELAY_MS);
+        if (abort.signal.aborted) return;
+        continue;
       }
 
       if (isExpiredCredentialsError(failure.name, failure.message) && reopens < MAX_CREDENTIAL_REOPENS) {

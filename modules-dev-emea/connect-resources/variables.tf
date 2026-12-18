@@ -19,6 +19,17 @@ variable "name_prefix" {
   }
 }
 
+variable "us_name_prefix" {
+  description = "Prefix for the US queues (MAIN/OUT/VM) and the agent routing profile. Null uses \"<name_prefix>-US\"."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.us_name_prefix == null || can(regex("^[A-Za-z0-9][A-Za-z0-9_-]*$", var.us_name_prefix))
+    error_message = "us_name_prefix must start with a letter or number and contain only letters, numbers, hyphens, or underscores."
+  }
+}
+
 variable "connect_queue_queue_id" {
   description = "Main queue ID supplied by the connect-queue module. Unused since the blended routing profile was removed; kept so the root wiring is unchanged."
   type        = string
@@ -30,7 +41,7 @@ variable "tags" {
   type        = map(string)
   default = {
     Org         = "AbbVie"
-    Environment = "PROD"
+    Environment = "dev-emea"
   }
 }
 

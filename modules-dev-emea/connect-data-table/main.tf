@@ -201,6 +201,16 @@ resource "aws_cloudformation_stack" "this" {
 
   tags = var.tags
 
+  # The records are created one at a time (DependsOn chain), so a stack takes
+  # about 30 minutes in eu-central-1: the 30-minute default timed out
+  # (BTSGSD-DEV-EMEA-SurveyDataTable, 2026-12-18) while the customer number
+  # stack took 27m42s. Stays under the 180-minute apply job timeout.
+  timeouts {
+    create = "100m"
+    update = "100m"
+    delete = "60m"
+  }
+
   lifecycle {
     precondition {
       condition = (

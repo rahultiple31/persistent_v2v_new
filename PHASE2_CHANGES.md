@@ -794,3 +794,32 @@ Source: console screenshot of `BTSGSD-PROD-US-IT-Support_Agent` (Speech model "A
 1. Optional, read-only: upload `modules-prod/lex_bot/configure_it_support.py` to CloudShell and run `python3 configure_it_support.py --show A5WU7OLXMM`. It should print the 6 locales with `Advanced`, 0.7 and 1500.
 2. deploy-all from `main`, `layersToRun = L06_Lex`, `allowUpdateModules = lex_bot`, a new run (not a rerun).
 3. Expected plan: only `module.lex_bot.terraform_data.it_support_configuration[0]` replaced. The apply runs the script for all 6 locales: the intents are updated as before, the speech settings are set where they differ, each locale is built, and a new bot version goes to the alias `btsgsd-alias-prod-sso`. The alias ID does not change, so Main-IB-Flow needs no change.
+
+## 35. Lex bots and aliases: keep the AmazonConnectEnabled tag
+
+- **Problem (2026-12-16):** after the L06 apply with `allowUpdateModules = lex_bot,lex_yesno_bot,lex_customer_queue_flow_bot`, the Connect console (Flows > Conversational AI) shows "You can't access this page. The Conversational AI bot does not have the required tag set." (403) for the bots.
+- **Cause (CloudTrail):** on 2026-12-10 and 2026-12-11 the tag `AmazonConnectEnabled = True` was added in the console to the 3 bots (`0FIQGJNUN9`, `C1LCYTKCSP`, `A5WU7OLXMM`) and to their aliases. The code did not set it, so the plans showed in-place updates, and run 6025470 (2026-12-16 06:01 UTC) removed it from the 3 bots (`UntagResource`, key `AmazonConnectEnabled` only; the default tags stayed). The alias tags were not removed. The approval advice ("tags are fine to approve") was wrong.
+- **Change:** `modules-prod/lex_bot/main.tf`: `aws_lexv2models_bot.this` sets `tags = { AmazonConnectEnabled = "True" }` (all 3 bots; the provider's default tags are added as before). `modules-prod/lex_bot/alias.tf`: `awscc_lex_bot_alias.this` sets `bot_alias_tags` with the same tag (yesNo and customerQueueFlowBot aliases; the IT Support alias gets it from `configure_it_support.py`, unchanged).
+- **Deploy:** deploy-all from `main`, `layersToRun = L06_Lex`, `allowUpdateModules = lex_bot,lex_yesno_bot,lex_customer_queue_flow_bot`, a new run. Expected plan: in-place updates only, each adding `AmazonConnectEnabled = "True"` to the bot tags (and to `bot_alias_tags` of the two aliases); nothing removed. Reject the layer if any tag is removed or anything is replaced. `lex_bot` may again show `terraform_data.it_support_configuration[0]` only if its inputs changed.
+- **Not verified:** whether `bot_alias_tags` updates in place with the awscc version the pipeline downloads (the aliases already have the tag, so no alias change is expected).
+
+## 36. SupportAgent prompt: third update (registered-phone changes removed)
+
+Source: the team's file `BTSGSD-PROD-US-SupportAgent-prompt.txt` (2026-12-16).
+
+- **Change:** `environments/prod-us/metadata/prompts/btsgsd-SupportAgent-prompt.yaml` is the new file, unchanged, with the existing `name`/`type`/`description` header kept (same method as sections 32 and 33). Checked: the body matches the file exactly, all `system` lines are indented by 2 spaces, no tabs, system prompt about 76,000 characters (limit 100,000).
+- **What changed in the prompt (from section 33):** the "registered phone" changes are removed. A broken or not-working work, company or corporate phone is Mobility again (Step 11G), not TechSpot. "Not at my computer right now" is a direct TechSpot live agent again (Step 9 (b)); the (b1) exception and its M115 question are gone. M069 and the eligibility rule mention only the AbbVie computer again. No other change (M114, the language list and the rest of section 33 stay).
+- **No code change.**
+
+**Deploy:** deploy-all from `main`, `layersToRun = L04_AI_Agent,L10c_AI_Tool_Access,L12c_Main_IB_Flow`, `allowUpdateModules = btsgsd_support_agent,btsgsd_support_agent_tools_access,btsgsd-Main-IB-Flow`, a new run. Expected L04 plan: prompt updated in place; prompt version and agent version replaced; agent updated. L10c grants the tools to the new agent version; L12c points Main-IB-Flow at it.
+
+## 37. VMX3_Basic_Task_Flow from the console (disconnect flow hook)
+
+Source: the team's export `BTSGSD-PROD-US-VMX3_Basic_Task_Flow.json` (2026-12-17).
+
+- **What changed in the flow:** one new step after the CustomerQueue hook: `UpdateContactEventHooks` sets the **CustomerRemaining** hook to `Sample disconnect flow`, then continues to "Set the target queue" as before. Everything else is the same (layout positions and the console metadata fields only).
+- **`modules-prod/voicemail/assets/VMX3_Basic_Task_Flow.json`:** the export, with its flow ARNs replaced by placeholders (checked: valid JSON, no account or instance ID left): `__CUSTOMER_QUEUE_FLOW_ARN__` (Default customer queue, 2x), `__GUIDED_TASK_FLOW_ARN__` and `__GUIDED_TASK_FLOW_NAME__` (BTSGSD-PROD-US-VMX3_Guided_Task_Flow), and the new `__CUSTOMER_REMAINING_FLOW_ARN__` (2x).
+- **`modules-prod/voicemail/connect.tf` and `variables.tf`:** new lookup `data.aws_connect_contact_flow.customer_remaining` by name, new input `customer_remaining_flow_name` (default `Sample disconnect flow`), and the new placeholder filled in. The existing precondition still fails the plan on any unfilled placeholder.
+- **`modules-prod/voicemail_connect/main.tf`:** the same lookup, input and fill, because it reads the same asset (off in prod: `voicemail_stack_owner = "lambda_pr"`).
+
+**Deploy:** deploy-all from `main`, `layersToRun = L08v_Voicemail`, `allowUpdateModules = voicemail`, a new run. Expected plan: one in-place update, `module.voicemail[0].aws_connect_contact_flow.task` (content only). Reject if anything else changes, especially a tag removed.

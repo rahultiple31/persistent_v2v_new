@@ -3,7 +3,7 @@
 ################################################################################
 
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.5.0, <= 1.17.3"
 
   required_providers {
     aws = {
@@ -15,7 +15,7 @@ terraform {
     # the hashicorp/aws provider; the AWS CLI call is the correct substitute).
     null = {
       source  = "hashicorp/null"
-      version = "~> 3.0"
+      version = ">= 3.0, <= 3.3.2"
     }
   }
 }

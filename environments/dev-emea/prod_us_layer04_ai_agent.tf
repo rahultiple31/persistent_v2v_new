@@ -18,11 +18,11 @@ data "aws_cloudformation_stack" "gateway_for_agent_tools" {
 
 module "support_agent_tools" {
   count  = var.d1_agentcore_gateway_enabled && var.support_agent_gateway_tools_enabled ? 1 : 0
-  source = "../../modules-prod/ai_agent_tools"
+  source = "../../modules-dev-emea/ai_agent_tools"
 
   namespace = data.aws_cloudformation_stack.gateway_for_agent_tools[0].outputs["GatewayId"]
 
-  # Agent-facing tool name => exact gateway tool name (modules-prod/agentcore_gateway).
+  # Agent-facing tool name => exact gateway tool name (modules-dev-emea/agentcore_gateway).
   # The keys are the names the prompt calls ("Registered tools only: userlookup,
   # interaction, nexthink ... Exact names only"); keep them in step with it.
   gateway_tool_names = {
@@ -34,7 +34,7 @@ module "support_agent_tools" {
 
 module "btsgsd_support_agent" {
   count  = var.d2_support_agent_enabled ? 1 : 0
-  source = "../../modules-prod/connect_ai_agent"
+  source = "../../modules-dev-emea/connect_ai_agent"
 
   providers = {
     aws   = aws.us_east_1
@@ -51,11 +51,11 @@ module "btsgsd_support_agent" {
   connect_instance_arn = local.prod_instance_arn
   knowledge_base_id    = null
   # AI agent logs: assistant log delivery to /aws/connect/BTSGSD-DEV-EMEA-ai-agent-logs (L02a).
-  log_group_name = local.names.ai_agent_log_group
-  prompt_yaml_file     = abspath("${path.module}/${var.support_agent_prompt_file}")
-  python_executable    = var.python_executable
-  tags                 = local.prod_tags
-  tool_configurations  = try(module.support_agent_tools[0].tool_configurations, [])
+  log_group_name      = local.names.ai_agent_log_group
+  prompt_yaml_file    = abspath("${path.module}/${var.support_agent_prompt_file}")
+  python_executable   = var.python_executable
+  tags                = local.prod_tags
+  tool_configurations = try(module.support_agent_tools[0].tool_configurations, [])
 
   # BTSGSD-DEV-EMEA-Guardrails on the prod assistant, created by Terraform with
   # the settings of the console guardrail of 2026-12-10 (that one is deleted

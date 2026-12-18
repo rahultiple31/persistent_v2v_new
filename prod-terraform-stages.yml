@@ -21,6 +21,10 @@ resources:
 variables:
   - group: "AppSec-Utilities"
   - group: "SNYK-CommercialUS"
+  # Pinned Terraform CLI version (approved up to 1.17.3). Defined here so the
+  # version is controlled in source rather than by UI/variable-group settings.
+  - name: terraformVersion
+    value: '1.10.5'
 
 stages:
 

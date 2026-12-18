@@ -10,12 +10,12 @@
 # if the instance already has an assistant.
 
 terraform {
-  required_version = ">= 1.10.0"
+  required_version = ">= 1.10.0, <= 1.17.3"
 
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.21"
+      version = ">= 6.21, <= 6.75.0"
     }
   }
 }

@@ -159,14 +159,13 @@ class ItSupportConfigurationTests(unittest.TestCase):
                 },
             })
             self.assertEqual(payload["nluIntentConfidenceThreshold"], 0.40)
-            expected_sensitivity = "HighNoiseTolerance" if locale == "en_US" else "Default"
-            self.assertEqual(payload["speechDetectionSensitivity"], expected_sensitivity)
+            self.assertEqual(payload["speechDetectionSensitivity"], "HighNoiseTolerance")
+            self.assertEqual(payload["speakerDiarizationSettings"], {"enabled": True})
         self.assertEqual(updates["pt_BR"]["voiceSettings"], {"voiceId": "Camila", "engine": "neural"})
-        self.assertEqual(updates["pt_BR"]["speakerDiarizationSettings"], {"enabled": False})
 
     def test_speech_recognition_already_set_sends_no_update(self):
         fake = FakeAws(existing=True)
-        for locale, settings in fake.locale_settings.items():
+        for settings in fake.locale_settings.values():
             settings["speechRecognitionSettings"] = {
                 "speechModelPreference": "Advanced",
                 "endOfTurnSettings": {
@@ -175,16 +174,15 @@ class ItSupportConfigurationTests(unittest.TestCase):
                 },
                 "keyTermBoosts": [],
             }
-            if locale == "en_US":
-                settings["speechDetectionSensitivity"] = "HighNoiseTolerance"
-                settings["speakerDiarizationSettings"] = {"enabled": True}
+            settings["speechDetectionSensitivity"] = "HighNoiseTolerance"
+            settings["speakerDiarizationSettings"] = {"enabled": True}
 
         self.run_configuration(fake, {**CONFIG, "speech_recognition": SPEECH})
 
         self.assertEqual(fake.payloads("update-bot-locale"), [])
         self.assertEqual(len(fake.payloads("build-bot-locale")), len(CONFIG["locales"]))
 
-    def test_speech_settings_only_update_english_and_preserve_other_configuration(self):
+    def test_speech_settings_update_every_locale_and_preserve_other_configuration(self):
         fake = FakeAws(existing=True)
         existing_settings = {
             "description": "Existing English locale",
@@ -197,13 +195,12 @@ class ItSupportConfigurationTests(unittest.TestCase):
         fake.locale_settings["en_US"].update(existing_settings)
         fake.locale_settings["en_US"]["nluIntentConfidenceThreshold"] = 0.65
         fake.locale_settings["en_US"]["localeName"] = "English (US)"
-        original_locales = json.loads(json.dumps(fake.locale_settings))
 
         self.run_configuration(fake)
 
-        updates = fake.payloads("update-bot-locale")
-        self.assertEqual(len(updates), 1)
-        self.assertEqual(updates[0], {
+        updates = {payload["localeId"]: payload for payload in fake.payloads("update-bot-locale")}
+        self.assertEqual(set(updates), set(CONFIG["locales"]))
+        self.assertEqual(updates["en_US"], {
             "botId": BOT_ID,
             "botVersion": "DRAFT",
             "localeId": "en_US",
@@ -213,18 +210,58 @@ class ItSupportConfigurationTests(unittest.TestCase):
             "speakerDiarizationSettings": {"enabled": True},
         })
         for locale in ("hi_IN", "pt_BR", "es_419"):
-            self.assertEqual(fake.locale_settings[locale], original_locales[locale])
-        update_position = next(
-            i for i, (_, op, _) in enumerate(fake.calls)
-            if op[0] == "update-bot-locale"
-        )
-        english_build_position = next(
-            i for i, (_, op, payload) in enumerate(fake.calls)
-            if op[0] == "build-bot-locale" and payload["localeId"] == "en_US"
-        )
-        self.assertLess(update_position, english_build_position)
+            self.assertEqual(updates[locale], {
+                "botId": BOT_ID,
+                "botVersion": "DRAFT",
+                "localeId": locale,
+                "nluIntentConfidenceThreshold": 0.40,
+                "speechDetectionSensitivity": "HighNoiseTolerance",
+                "speakerDiarizationSettings": {"enabled": True},
+            })
+        for locale in CONFIG["locales"]:
+            update_position = next(
+                i for i, (_, op, payload) in enumerate(fake.calls)
+                if op[0] == "update-bot-locale" and payload["localeId"] == locale
+            )
+            build_position = next(
+                i for i, (_, op, payload) in enumerate(fake.calls)
+                if op[0] == "build-bot-locale" and payload["localeId"] == locale
+            )
+            self.assertLess(update_position, build_position)
 
-    def test_other_bot_does_not_receive_english_speech_settings(self):
+    def test_emea_locales_return_q_response_and_get_speech_settings(self):
+        locales = ["en_GB", "es_ES", "pt_PT", "nl_NL", "de_DE", "fr_FR", "it_IT"]
+        fake = FakeAws()
+        for locale in locales:
+            fake.locale_settings[locale] = dict(fake.locale_settings["en_US"])
+            fake.built_in_pages[locale] = fake.built_in_pages["en_US"]
+
+        self.run_configuration(fake, {**CONFIG, "locales": locales, "speech_recognition": SPEECH})
+
+        created = fake.payloads("create-intent")
+        q_intents = {p["localeId"]: p for p in created if p["intentName"] == "AmazonQinConnect"}
+        self.assertEqual(set(q_intents), set(locales))
+        for payload in q_intents.values():
+            response = payload["fulfillmentCodeHook"]["postFulfillmentStatusSpecification"]["successResponse"]
+            self.assertEqual(
+                response["messageGroups"][0]["message"]["plainTextMessage"]["value"],
+                "((x-amz-lex:q-in-connect-response))",
+            )
+            self.assertEqual(payload["intentClosingSetting"], {"active": False})
+        self.assertEqual([p for p in created if p["intentName"] == "TransferToAgent"], [])
+        fallbacks = fake.payloads("update-intent")
+        self.assertEqual({p["localeId"] for p in fallbacks}, set(locales))
+        self.assertTrue(all(p["intentId"] == "FALLBCKINT" for p in fallbacks))
+        updates = {p["localeId"]: p for p in fake.payloads("update-bot-locale")}
+        self.assertEqual(set(updates), set(locales))
+        for payload in updates.values():
+            self.assertEqual(payload["speechDetectionSensitivity"], "HighNoiseTolerance")
+            self.assertEqual(payload["speakerDiarizationSettings"], {"enabled": True})
+            self.assertEqual(payload["speechRecognitionSettings"]["speechModelPreference"], "Advanced")
+        self.assertEqual(set(fake.payloads("create-bot-version")[0]["botVersionLocaleSpecification"]), set(locales))
+        self.assertEqual(set(fake.payloads("create-bot-alias")[0]["botAliasLocaleSettings"]), set(locales))
+
+    def test_other_bot_does_not_receive_it_support_speech_settings(self):
         fake = FakeAws(bot_name="OtherITSupportBot")
         self.run_configuration(fake, {**CONFIG, "bot_name": fake.bot_name})
         self.assertEqual(fake.payloads("update-bot-locale"), [])
@@ -369,7 +406,7 @@ class ItSupportConfigurationTests(unittest.TestCase):
         fake.built_in_pages["es_419"] = [{
             "builtInIntentSummaries": [{"intentSignature": "AMAZON.QnAIntent"}],
         }]
-        with self.assertRaisesRegex(RuntimeError, "locale es_419 in us-east-1"):
+        with self.assertRaisesRegex(RuntimeError, f"locale es_419 in {CONFIGURE.REGION}"):
             self.run_configuration(fake)
         for operation in ("create-intent", "update-intent", "build-bot-locale",
                           "create-bot-version", "update-bot-alias"):
@@ -394,7 +431,7 @@ class ItSupportConfigurationTests(unittest.TestCase):
         statements = json.loads(update["policy"])["Statement"]
         self.assertEqual(statements[0]["Sid"], "ExistingOtherGrant")
         grant = statements[1]
-        self.assertEqual(grant["Resource"], f"arn:aws:lex:us-east-1:123456789012:bot-alias/{BOT_ID}/{ALIAS_ID}")
+        self.assertEqual(grant["Resource"], f"arn:aws:lex:{CONFIGURE.REGION}:123456789012:bot-alias/{BOT_ID}/{ALIAS_ID}")
         self.assertEqual(grant["Condition"]["ArnEquals"]["AWS:SourceArn"], CONFIG["connect_instance_arn"])
         self.assertEqual(grant["Action"], ["lex:RecognizeText", "lex:StartConversation", "lex:RecognizeMessageAsync"])
 

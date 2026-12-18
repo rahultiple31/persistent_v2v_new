@@ -157,6 +157,15 @@ resource "aws_cloudformation_stack" "this" {
   parameters    = { InstanceArn = var.instance_arn }
   tags          = var.tags
 
+  # Data table stacks take about 30 minutes in eu-central-1 (records are
+  # created one at a time); the 30-minute default timed out on 2026-12-18.
+  # Stays under the 180-minute apply job timeout.
+  timeouts {
+    create = "100m"
+    update = "100m"
+    delete = "60m"
+  }
+
   lifecycle {
     precondition {
       condition     = length(local.rows) > 0

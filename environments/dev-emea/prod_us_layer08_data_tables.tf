@@ -10,7 +10,7 @@
 # it is uploaded to the reporting bucket (layer 2a) first. TODO: confirm this
 # bucket is acceptable for CloudFormation templates.
 module "prompt_data_table" {
-  source = "../../modules-prod/connect-data-table"
+  source = "../../modules-dev-emea/connect-data-table"
 
   providers = {
     aws = aws.us_east_1
@@ -27,7 +27,7 @@ module "prompt_data_table" {
 }
 
 module "bts_gsd_customer_number_data_table" {
-  source = "../../modules-prod/connect-data-table"
+  source = "../../modules-dev-emea/connect-data-table"
 
   providers = {
     aws = aws.us_east_1
@@ -41,7 +41,7 @@ module "bts_gsd_customer_number_data_table" {
 # CustomerNumberDataTable and TopLevelBlockerMessage: small inline tables
 # (dev main.tf customer_number_csv and top_level_blocker_csv).
 module "prod_connect_data_tables" {
-  source = "../../modules-prod/v2v-connect-data-table"
+  source = "../../modules-dev-emea/v2v-connect-data-table"
 
   for_each = {
     customer_number = {

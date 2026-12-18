@@ -1,5 +1,5 @@
 # Layer 13: CloudWatch alarms, their SNS topic, and the dashboard (from the dev
-# dashboard JSON; modules-prod/monitoring/assets/dashboard.json.tftpl).
+# dashboard JSON; modules-dev-emea/monitoring/assets/dashboard.json.tftpl).
 # Every watched resource is looked up by name. Alarm labels follow the dev
 # console names with the naming rule applied ("dev" -> "prod"); see RENAME_MAP.md.
 # Alarm count with every flag off: 15 Lambdas x 4 + 2 flows x 2 + 5 queues +
@@ -50,14 +50,14 @@ locals {
   monitoring_queue_alarms = {
     "BTSGSD-PROD-LATAM-MAIN-QUEUE" = { alarm_label = "BTSGSD-PROD-SSO-LATAM-MAIN-QUEUE" }
     "BTSGSD-PROD-LATAM-OUT-QUEUE"  = { alarm_label = "BTSGSD-PROD-SSO-LATAM-OUT-QUEUE" }
-    "BTSGSD-DEV-EMEA-MAIN-QUEUE"    = { alarm_label = "BTSGSD-PROD-SSO-US-MAIN-QUEUE" }
-    "BTSGSD-DEV-EMEA-OUT-QUEUE"     = { alarm_label = "BTSGSD-PROD-SSO-US-OUT-QUEUE" }
-    "BTSGSD-DEV-EMEA-VM-QUEUE"      = { alarm_label = "BTSGSD-PROD-SSO-US-VM-QUEUE" }
+    "BTSGSD-DEV-EMEA-MAIN-QUEUE"   = { alarm_label = "BTSGSD-PROD-SSO-US-MAIN-QUEUE" }
+    "BTSGSD-DEV-EMEA-OUT-QUEUE"    = { alarm_label = "BTSGSD-PROD-SSO-US-OUT-QUEUE" }
+    "BTSGSD-DEV-EMEA-VM-QUEUE"     = { alarm_label = "BTSGSD-PROD-SSO-US-VM-QUEUE" }
   }
 }
 
 module "monitoring" {
-  source = "../../modules-prod/monitoring"
+  source = "../../modules-dev-emea/monitoring"
 
   providers = {
     aws = aws.us_east_1

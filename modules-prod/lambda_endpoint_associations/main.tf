@@ -2,6 +2,7 @@
 # Adds the existing Lambda endpoint security group to the five existing
 # interface endpoints, keeping the groups they already have.
 terraform {
+  required_version = "<= 1.17.3"
   required_providers {
     aws = {
       source  = "hashicorp/aws"

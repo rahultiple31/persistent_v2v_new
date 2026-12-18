@@ -1,9 +1,15 @@
 locals {
-  published_alias_locales = setintersection(var.locale_ids, toset(["en_US", "es_419", "pt_BR", "fr_CA", "es_ES", "pt_PT"]))
+  # EMEA bots publish and enable all seven EMEA locales.
+  published_alias_locales = var.emea_bot_type != null ? var.locale_ids : setintersection(
+    var.locale_ids,
+    toset(["en_US", "es_419", "pt_BR", "fr_CA", "es_ES", "pt_PT"])
+  )
 
   # Text conversation logs on the alias. Prod sets alias_text_logs_enabled =
   # true for its child-directed bots (logs set in the console, 2026-12-10).
   alias_text_logs = var.alias_configuration != null && coalesce(var.alias_text_logs_enabled, !var.child_directed)
+
+  is_customer_queue_bot = var.publish_customer_queue_version || var.emea_bot_type == "customerQueueFlowBot"
 }
 
 resource "aws_iam_role_policy" "alias_text_logs" {
@@ -29,9 +35,9 @@ resource "aws_lexv2models_bot_version" "alias_text_logs" {
 
   bot_id = aws_lexv2models_bot.this.id
 
-  description = var.publish_customer_queue_version ? (
-    "Customer queue bot with COPPA=${var.child_directed}"
-  ) : "Survey bot with COPPA=${var.child_directed}"
+  description = local.is_customer_queue_bot ? (
+    "Customer queue multilingual bot version"
+  ) : "YesNo multilingual survey bot version"
 
   locale_specification = {
     for locale in local.published_alias_locales : locale => {
@@ -61,7 +67,7 @@ resource "awscc_lex_bot_alias" "this" {
   bot_id         = aws_lexv2models_bot.this.id
   bot_version    = aws_lexv2models_bot_version.alias_text_logs[0].bot_version
   bot_alias_name = var.alias_configuration.name
-  description    = var.publish_customer_queue_version ? "Production customer queue alias" : "Production yes/no survey alias"
+  description    = local.is_customer_queue_bot ? "Customer queue multilingual alias" : "YesNo multilingual survey alias"
 
   bot_alias_locale_settings = [
     for locale in sort(tolist(local.published_alias_locales)) : {
@@ -78,6 +84,9 @@ resource "awscc_lex_bot_alias" "this" {
     }
   ]
 
+  # No audio_log_settings: an empty list is not stored by Lex (the alias reads
+  # back without it), so "audio_log_settings = []" planned an in-place update
+  # on every run. Left unset, the provider keeps the read-back value (none).
   conversation_log_settings = !local.alias_text_logs ? null : {
     text_log_settings = [{
       enabled = true
@@ -88,7 +97,6 @@ resource "awscc_lex_bot_alias" "this" {
         }
       }
     }]
-    audio_log_settings = []
   }
 
   depends_on = [aws_iam_role_policy.alias_text_logs]

@@ -59,7 +59,7 @@ variable "environment_variables" {
 variable "s3_bucket_name" {
   description = "Reporting bucket for this deployment."
   type        = string
-  default     = "btsgsd-prod-us-connect-reporting-bucket"
+  default     = "btsgsd-dev-emea-connect-reporting-bucket"
 }
 
 variable "deployment_area" {

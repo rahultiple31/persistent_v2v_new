@@ -9,8 +9,36 @@ variable "python_executable" {
 }
 
 # --- Layer 2 --------------------------------------------------------------
+variable "existing_connect_storage" {
+  description = <<-EOT
+    S3 storage the Connect instance ALREADY uses (console: instance > Data
+    storage). Set: connect_recordings_storage associates NO storage with the
+    instance (its own buckets and KMS key are kept but unused), and the layers
+    use this bucket and key. Null: connect_recordings_storage maps its bucket
+    to the instance (new instance only).
+      bucket_name   - bucket of Call recordings / Chat transcripts / Exported reports
+      kms_key_alias - "Encrypted using this key" (aws/connect -> "alias/aws/connect")
+      prefixes      - the per-type prefixes shown on the Data storage page
+  EOT
+  type = object({
+    bucket_name   = string
+    kms_key_alias = string
+    prefixes = object({
+      call_recordings  = string
+      chat_transcripts = string
+      reports          = string
+    })
+  })
+  default = null
+
+  validation {
+    condition     = var.existing_connect_storage == null || startswith(try(var.existing_connect_storage.kms_key_alias, ""), "alias/")
+    error_message = "existing_connect_storage.kms_key_alias must start with alias/ (e.g. alias/aws/connect)."
+  }
+}
+
 variable "queue_info_kms_key_alias" {
-  description = "Alias of an existing KMS key for the queueInfo table (dev uses alias/IAI). Null creates a customer managed key for the table (alias/btsgsd-prod-us-queueinfo)."
+  description = "Alias of an existing KMS key for the queueInfo table (dev uses alias/IAI). Null creates a customer managed key for the table (alias/btsgsd-dev-emea-queueinfo)."
   type        = string
   default     = null
 }
@@ -80,7 +108,7 @@ variable "support_agent_gateway_tools_enabled" {
 }
 
 variable "connect_instance_url" {
-  description = "Connect instance URL used by the AgentCore gateway (D1). TODO."
+  description = "Connect instance URL used by the AgentCore gateway (D1). Null: https://<alias of the instance in use>.my.connect.aws. Set it only if the instance uses another domain (e.g. <alias>.awsapps.com/connect)."
   type        = string
   default     = null
 }
@@ -117,7 +145,38 @@ variable "it_support_bot" {
   }
 }
 
+# --- Layer 6d ---------------------------------------------------------------
+variable "connect_phone_numbers" {
+  description = <<-EOT
+    Phone numbers layer 6d (module connect_phone_numbers) claims in the
+    instance, by key. AWS picks the actual number (first available for the
+    country, type and optional prefix). {} claims none.
+      country_code - ISO 3166-1 alpha-2, e.g. GB, NL
+      type         - DID (default) or TOLL_FREE
+      prefix       - optional E.164 prefix, e.g. +4420
+      description  - unique; layer 7 finds the number by it
+  EOT
+  type = map(object({
+    country_code = string
+    type         = optional(string, "DID")
+    prefix       = optional(string)
+    description  = string
+  }))
+  default = {}
+}
+
 # --- Layer 7 ----------------------------------------------------------------
+variable "outbound_caller_id_claimed_number" {
+  description = "Key in connect_phone_numbers (e.g. \"uk\") whose number is the OUT queues' outbound caller ID. Layer 7 finds it at plan time (scripts/resolve-connect-claimed-phone-number.py). Used only when outbound_caller_id_number_id and outbound_caller_id_phone_number are null."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.outbound_caller_id_claimed_number == null || contains(keys(var.connect_phone_numbers), coalesce(var.outbound_caller_id_claimed_number, "-"))
+    error_message = "outbound_caller_id_claimed_number must be a key of connect_phone_numbers."
+  }
+}
+
 variable "outbound_caller_id_number_id" {
   description = "Connect UUID of the claimed prod phone number used as the OUT queues' outbound caller ID. Leave null to resolve it from outbound_caller_id_phone_number."
   type        = string
@@ -160,7 +219,7 @@ variable "quick_connect_phone_numbers" {
 }
 
 variable "connect_users" {
-  description = "D4: Connect users keyed by SAML username (see modules-prod/connect-resources). TODO."
+  description = "D4: Connect users keyed by SAML username (see modules-dev-emea/connect-resources). TODO."
   type = map(object({
     first_name       = string
     last_name        = string
@@ -168,6 +227,17 @@ variable "connect_users" {
     routing_profile  = string
   }))
   default = {}
+}
+
+variable "connect_users_existing" {
+  description = "D4: usernames of connect_users that already existed in the instance (created outside Terraform). Layer 7 skips them: they are not created, changed or deleted and keep their own security and routing profiles."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for name in var.connect_users_existing : contains(keys(var.connect_users), name)])
+    error_message = "Every connect_users_existing entry must be a username (key) of connect_users."
+  }
 }
 
 # --- Layer 12 ---------------------------------------------------------------

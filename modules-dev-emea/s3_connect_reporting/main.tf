@@ -15,7 +15,7 @@ terraform {
 variable "bucket_name" {
   description = "S3 bucket name for Connect reporting."
   type        = string
-  default     = "btsgsd-prod-us-connect-reporting-bucket"
+  default     = "btsgsd-dev-emea-connect-reporting-bucket"
 }
 
 variable "tags" {

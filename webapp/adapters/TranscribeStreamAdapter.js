@@ -24,8 +24,8 @@
  *   - Encodes audio with the same filtering downsampler as Nova Sonic
  *     (createPcm16Downsampler) — zero new encoding logic.
  *   - Sends PCM16 chunks to the server-side proxy, which runs the Transcribe stream
- *     with its own AWS role and returns final results (no UI flicker), plus the
- *     stable pieces of each sentence for the backup translation (onPiece).
+ *     with its own AWS role and returns final results (no UI flicker), each also
+ *     sent as a piece for the backup translation (onPiece).
  *
  * USAGE:
  *   const adapter = new TranscribeStreamAdapter({ ... });
@@ -107,9 +107,9 @@ export class TranscribeStreamAdapter {
    * @param {MediaStream}  opts.micMediaStream    - The mic MediaStream from MicWorkletStream.getMediaStream()
    * @param {string}       opts.languageCode      - Agent's source language (Nova Sonic code, e.g. "en")
    * @param {Function}     opts.onTranscript      - Called with final transcript string
-   * @param {Function}     [opts.onPiece]         - Called with each piece of a sentence as soon as the
-   *                                                proxy has it, before the sentence's final transcript.
-   *                                                The pieces of a sentence cover it exactly once.
+   * @param {Function}     [opts.onPiece]         - Called with each sentence as Transcribe ends it (fix 17:
+   *                                                the proxy no longer cuts sentences itself), just
+   *                                                before the sentence's final transcript.
    *                                                Second argument: { words, confidence, wholeSentence }
    *                                                (see noiseReason in utils/backupTranslation.js).
    * @param {Function}     [opts.onError]         - Called on unrecoverable error

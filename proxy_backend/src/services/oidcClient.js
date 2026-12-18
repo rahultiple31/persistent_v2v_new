@@ -88,7 +88,7 @@ export function createOidcClient(oidc, { clientSecret, fetchImpl = ipv4Fetch, jw
 
   async function postForm(url, form, { retried = false } = {}) {
     const secret = clientSecret.current;
-    if (!secret) throw new OidcError("client_secret_unavailable", "The client secret has not been read from Secrets Manager yet");
+    if (!secret) throw new OidcError("signin_config_unavailable", "The client secret has not been read from Secrets Manager yet");
     const response = await call(url, {
       method: "POST",
       headers: {

@@ -34,7 +34,7 @@ locals {
 
 # 12a
 module "abbvie_views" {
-  source = "../../modules-prod/abbvie_views"
+  source = "../../modules-dev-emea/abbvie_views"
 
   providers = {
     aws = aws.us_east_1
@@ -49,7 +49,7 @@ module "abbvie_views" {
 
 # 12a
 module "aiagent_survey_flow" {
-  source = "../../modules-prod/aiagent_survey_flow"
+  source = "../../modules-dev-emea/aiagent_survey_flow"
 
   providers = {
     aws = aws.us_east_1
@@ -66,7 +66,7 @@ module "aiagent_survey_flow" {
 # 12a. Hold music: MOH_30SEC in the export is mapped to
 # var.customer_queue_hold_prompt_name (default: built-in CustomerQueue.wav).
 module "customer_queue_flow" {
-  source = "../../modules-prod/customer_queue_flow"
+  source = "../../modules-dev-emea/customer_queue_flow"
 
   providers = {
     aws = aws.us_east_1
@@ -82,7 +82,7 @@ module "customer_queue_flow" {
 # 12a. D7
 module "outbound_whisper_flow" {
   count  = var.d7_outbound_whisper_flow_enabled ? 1 : 0
-  source = "../../modules-prod/outbound_whisper_flow"
+  source = "../../modules-dev-emea/outbound_whisper_flow"
 
   providers = {
     aws = aws.us_east_1
@@ -96,7 +96,7 @@ module "outbound_whisper_flow" {
 # 12b. TODO: confirm which customer queue flow it should use (dev uses the
 # out-of-scope Transfer-To-Agent-CustomerQueueFlow).
 module "agent_to_agent_transfer_flow" {
-  source = "../../modules-prod/agent_to_agent_transfer_flow"
+  source = "../../modules-dev-emea/agent_to_agent_transfer_flow"
 
   providers = {
     aws = aws.us_east_1
@@ -111,7 +111,7 @@ module "agent_to_agent_transfer_flow" {
 # 12c. Main-IB-Flow goes last. Skipped until D2 (it routes to the SupportAgent).
 module "btsgsd-Main-IB-Flow" {
   count  = local.main_ib_enabled ? 1 : 0
-  source = "../../modules-prod/btsgsd-Main-IB-Flow"
+  source = "../../modules-dev-emea/btsgsd-Main-IB-Flow"
 
   providers = {
     aws = aws.us_east_1

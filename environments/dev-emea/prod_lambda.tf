@@ -40,8 +40,8 @@ locals {
   # Same alias the promotion layers use (prod_us_lookups.tf).
   prod_lambda_connect_alias = local.prod_connect_instance_alias
 
-  # Instance found by alias (data.aws_connect_instance.prod), not
-  # module.connect_us_east_1.
+  # The existing instance (data.aws_connect_instance.prod, by the ID in
+  # connect_instance_arn), not module.connect_us_east_1.
   prod_lambda_connect_arn = local.prod_instance_arn
 
   prod_lambda_vpc = {
@@ -125,7 +125,7 @@ data "archive_file" "prod_lambda" {
 
 module "BTSGSD-DEV-EMEA-SNOW" {
   count  = 1
-  source = "../../modules-prod/lambda-snow-btsgsd-prod"
+  source = "../../modules-dev-emea/lambda-snow-btsgsd-prod"
 
   providers = {
     aws      = aws.us_east_1
@@ -153,7 +153,7 @@ module "BTSGSD-DEV-EMEA-SNOW" {
 
 module "silence_guard-prod" {
   count  = 1
-  source = "../../modules-prod/silence_guard-prod"
+  source = "../../modules-dev-emea/silence_guard-prod"
 
   providers = {
     aws     = aws.us_east_1
@@ -171,7 +171,7 @@ module "silence_guard-prod" {
 
 module "BTSGSD-DEV-EMEA-ServiceNow_Interaction" {
   count  = 1
-  source = "../../modules-prod/lambda-servicenow-interaction"
+  source = "../../modules-dev-emea/lambda-servicenow-interaction"
 
   providers = {
     aws      = aws.us_east_1
@@ -196,7 +196,7 @@ module "BTSGSD-DEV-EMEA-ServiceNow_Interaction" {
 
 module "lex_yesno" {
   count  = 1
-  source = "../../modules-prod/BTSGSD-lex-yesNo-prod"
+  source = "../../modules-dev-emea/BTSGSD-lex-yesNo-prod"
 
   providers = {
     aws = aws.us_east_1
@@ -218,7 +218,7 @@ module "lex_yesno" {
 
 module "BTSGSD-DEV-EMEA-UpdateSessionAttributes" {
   count  = 1
-  source = "../../modules-prod/UpdateSessionAttributes-prod"
+  source = "../../modules-dev-emea/UpdateSessionAttributes-prod"
 
   providers = {
     aws     = aws.us_east_1
@@ -240,7 +240,7 @@ module "BTSGSD-DEV-EMEA-UpdateSessionAttributes" {
 
 module "conversion_of_queue_metrics" {
   count  = 1
-  source = "../../modules-prod/conversionOfQueueMetrics-prod"
+  source = "../../modules-dev-emea/conversionOfQueueMetrics-prod"
 
   providers = {
     aws = aws.us_east_1
@@ -266,7 +266,7 @@ module "conversion_of_queue_metrics" {
 
 module "BTSGSD-DEV-EMEA-Nextthink_Handoff" {
   count  = 1
-  source = "../../modules-prod/lambda-nextthink-handoff"
+  source = "../../modules-dev-emea/lambda-nextthink-handoff"
 
   providers = {
     aws      = aws.us_east_1
@@ -296,7 +296,7 @@ module "BTSGSD-DEV-EMEA-Nextthink_Handoff" {
 # the core group twice).
 module "views_lambda" {
   count  = 1
-  source = "../../modules-prod/views_lambda"
+  source = "../../modules-dev-emea/views_lambda"
 
   providers = {
     aws     = aws.us_east_1
@@ -318,7 +318,7 @@ module "views_lambda" {
 
 module "lex_queueflow_callback" {
   count  = 1
-  source = "../../modules-prod/BTSGSD-lex-QueueFlow-Callback-prod"
+  source = "../../modules-dev-emea/BTSGSD-lex-QueueFlow-Callback-prod"
 
   providers = {
     aws = aws.us_east_1
@@ -340,7 +340,7 @@ module "lex_queueflow_callback" {
 
 module "lambda-ctr-survey" {
   count  = 1
-  source = "../../modules-prod/lambda-ctr-survey"
+  source = "../../modules-dev-emea/lambda-ctr-survey"
 
   providers = {
     aws     = aws.us_east_1
@@ -367,7 +367,7 @@ module "lambda-ctr-survey" {
 
 module "lambda-connect-daily-ctr-export" {
   count  = 1
-  source = "../../modules-prod/lambda-connect-daily-ctr-export"
+  source = "../../modules-dev-emea/lambda-connect-daily-ctr-export"
 
   providers = {
     aws     = aws.us_east_1
@@ -390,7 +390,7 @@ module "lambda-connect-daily-ctr-export" {
 # This module creates all six BTSGSD-DEV-EMEA-voicemail-* functions.
 module "voicemail" {
   count  = 1
-  source = "../../modules-prod/voicemail"
+  source = "../../modules-dev-emea/voicemail"
 
   providers = {
     aws     = aws.us_east_1
@@ -421,7 +421,7 @@ module "voicemail" {
 # name in their scheduler.tf; silence_guard and UpdateSessionAttributes get
 # the name through warmup_scheduler_role_name.
 module "lambda_warmup_scheduler_role" {
-  source = "../../modules-prod/lambda_warmup_scheduler_role"
+  source = "../../modules-dev-emea/lambda_warmup_scheduler_role"
 
   providers = {
     aws = aws.us_east_1
@@ -434,7 +434,7 @@ module "lambda_warmup_scheduler_role" {
 # Lambda code signing (stage L02a, before the Lambdas): signing profile
 # BTSGSD_DEV_EMEA and a code-signing config in "Warn" mode, as in dev.
 module "lambda_code_signing" {
-  source = "../../modules-prod/lambda_code_signing"
+  source = "../../modules-dev-emea/lambda_code_signing"
 
   providers = {
     aws = aws.us_east_1

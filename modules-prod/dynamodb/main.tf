@@ -1,9 +1,10 @@
 # Prod copy of v2v_modules/dynamodb (queueInfo table for the queue callback flow).
 terraform {
+  required_version = "<= 1.17.3"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.0"
+      version = ">= 6.0, <= 6.75.0"
     }
   }
 }
